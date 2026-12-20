@@ -11,7 +11,8 @@ inst/doc
 # Claude / AI assistant files
 CLAUDE.md
 CLAUDE.local.md
-.claude/
+.claude/*
+!.claude/settings.json
 project-state.md
 
 # revdepcheck::revdep_check() output, if reverse dependencies ever need checking
