@@ -70,6 +70,45 @@
 * The script that `run_app()` writes saves the comparison's counts to
   `scopus-comparison.csv` and draws each plot only where ggplot2 is installed
   and there is something to draw, where it stopped with an error.
+* `scopus_fetch_plan()` repeats the warning about a cell with fewer records
+  than the API reported when it serves that cell from its checkpoint, and names
+  the file to delete to fetch it again, where it served the cell without a
+  word. `scopus_abstract()` does the same for a short reference list, and warns
+  when a document reports references and returns none.
+* `scopus_fetch()` and `scopus_fetch_plan()` warn that more records may exist
+  when a search without a reported total stops at the 5000-record ceiling,
+  where they stopped without a warning.
+* `scopus_records()` refuses a data frame, where it read one record per column.
+  It reads a lone entry sent as a bare object, a reply without entries and a
+  cover date sent as a list, where it gave blank rows or no date.
+* `scopus_fetch_plan()` and `scopus_abstract()` resume from their checkpoints
+  when the query or the identifiers carry names, where they fetched every cell
+  or document again.
+* `scopus_plan()`, `scopus_fetch()`, `scopus_count()` and `scopus_trend()` give
+  a `scopus_error_bad_input` for an infinite or very large year or page size,
+  where they stopped on an untyped error.
+* `plot_scopus_comparison()` names every topic: beside its point in a
+  single-year comparison, where the names fell off the page, and at its own
+  last year, where a topic that ended early had no name.
+* `plot_scopus_comparison()` fits the legend of more than eight topics to the
+  page, wraps long names and a long reference, and keeps its caption on the
+  page, where each could be cut off. `plot_scopus_top()` and
+  `plot_scopus_intersections()` wrap long row names.
+* `plot_scopus_comparison()` tells a missing count from a year without
+  reference records in its caption, and `scopus_compare_topics()` warns when a
+  response gives no total, where it recorded `NA` in silence.
+* `plot_scopus_trend()` leaves a gap in its area for a year without a count and
+  names the year in the caption, where it shaded a value between the
+  neighbouring years. It marks whole counts only, as does `autoplot()` of a
+  record set.
+* `scopus_compare_topics()` and `scopus_intersections()` trim a no-break space
+  from their terms, where 'carbon' followed by one became a topic of its own.
+  `scopus_abstract()` and the field tags are trimmed in the same way.
+* `scopus_compare_topics()` breaks ties in byte order, where the order of the
+  rows and the colours of the figure followed the locale.
+* A query or a title in which a zero-width character stands as a word of its
+  own no longer stops `run_app()`, `verbose = TRUE` or a print method with an
+  internal error of cli's at a console with colour.
 
 # scopusflow 0.5.0
 
