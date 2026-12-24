@@ -190,3 +190,11 @@ test_that("invalid inputs are rejected before any request", {
   expect_error(scopus_compare_topics("", "t1", years = 2015),
                class = "scopus_error_bad_input")
 })
+
+test_that("a reference taken from a named vector leaves no name behind", {
+  local_scopus_test_env()
+  httr2::local_mocked_responses(compare_mock())
+  queries <- c(main = "graphene", other = "cobalt")
+  expect_no_warning(named <- scopus_compare_topics(queries["main"], "oxide", 2019:2020))
+  expect_identical(named, scopus_compare_topics("graphene", "oxide", 2019:2020))
+})

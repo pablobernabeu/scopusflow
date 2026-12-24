@@ -293,7 +293,11 @@ scopus_abstract <- function(ids,
           class = "scopus_warning_cache_unreadable"
         )
       } else if (identical(cached_id, ids[i])) {
-        if (verbose) cli::cli_inform("{i}/{length(ids)}: {.val {ids[i]}} loaded from cache.")
+        if (verbose) {
+          scopus_echo(ids[i], cli::cli_inform(
+            "{i}/{length(ids)}: {.val {ids[i]}} loaded from cache."
+          ))
+        }
         # A row whose reference list fell short of its document's count says
         # so on every resume, as a plan cell does (see scopus_warn_shortfall()).
         # A checkpoint that records no count is served as it is.
@@ -365,7 +369,10 @@ scopus_abstract <- function(ids,
       scopus_abstract_row(ids[i], list(), include = include)
     }, scopus_error = function(e) {
       failed <<- TRUE
-      cli::cli_warn("Could not retrieve {.val {ids[i]}}: {conditionMessage(e)}")
+      reason <- conditionMessage(e)
+      scopus_echo(c(ids[i], reason), cli::cli_warn(
+        "Could not retrieve {.val {ids[i]}}: {reason}"
+      ))
       scopus_abstract_row(ids[i], list(), include = include)
     })
     n_requests <- n_requests + requests$n

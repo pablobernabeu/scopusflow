@@ -208,10 +208,9 @@ scopus_fetch_plan <- function(plan,
     }
 
     if (verbose) {
-      rlang::with_options(
-        cli::cli_inform("Cell {i}/{nrow(plan)}: fetching {.val {cell$query}} ({cell$date})."),
-        cli.num_colors = scopus_echo_colours(cell$query)
-      )
+      scopus_echo(cell$query, cli::cli_inform(
+        "Cell {i}/{nrow(plan)}: fetching {.val {cell$query}} ({cell$date})."
+      ))
     }
     date <- if (is.na(cell$date)) NULL else cell$date
     recs <- scopus_fetch_core(

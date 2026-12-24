@@ -127,3 +127,24 @@ test_that("a zero-width character between two spaces does not stop a line in col
   expect_identical(scopus_echo_colours("graphene supercapacitor"), 256L)
   expect_identical(scopus_echo_colours(query), 1L)
 })
+
+test_that("a zero-width character does not stop a warning in colour", {
+  local_scopus_test_env()
+  withr::local_options(cli.num_colors = 256L)
+  term <- "oxide \u200b x"
+  httr2::local_mocked_responses(function(req) {
+    mock_json_response(list(`search-results` = list(entry = list())))
+  })
+  expect_warning(cmp <- scopus_compare_topics("graphene", term, 2020), "No count returned")
+  expect_identical(cmp$n, c(NA_real_, NA_real_))
+  expect_warning(sets <- scopus_intersections(stats::setNames("a", term)), "No count returned")
+  expect_true(all(is.na(sets$n)))
+
+  httr2::local_mocked_responses(function(req) mock_json_response(list(), status = 404L))
+  expect_warning(out <- scopus_abstract(paste("10.1/", term)), "Could not retrieve")
+  expect_identical(nrow(out), 1L)
+})
+
+test_that("a set without its query column prints without a warning", {
+  expect_no_warning(expect_output(print(example_records[, c("title", "year")]), "title"))
+})

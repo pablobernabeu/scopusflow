@@ -84,7 +84,9 @@ scopus_compare_topics <- function(reference_query,
   view <- scopus_match_arg(view, c("STANDARD", "COMPLETE"))
   field <- scopus_check_field(field)
   if (is.character(reference_query)) {
-    reference_query <- scopus_trim(reference_query)
+    # A name, such as that of one element of a vector of queries, is no part of
+    # the query.
+    reference_query <- unname(scopus_trim(reference_query))
   }
   scopus_check_query(reference_query, field)
   if (!is.character(comparison_terms) || length(comparison_terms) == 0L ||
@@ -130,10 +132,7 @@ scopus_compare_topics <- function(reference_query,
 
   for (term in comparison_terms) {
     if (verbose) {
-      rlang::with_options(
-        cli::cli_inform("Counting comparison term {.val {term}}."),
-        cli.num_colors = scopus_echo_colours(term)
-      )
+      scopus_echo(term, cli::cli_inform("Counting comparison term {.val {term}}."))
     }
     term_wrapped <- scopus_wrap_field(term, field)
     # Both sides are bracketed, as in scopus_intersections(). Joined bare, an
@@ -152,9 +151,9 @@ scopus_compare_topics <- function(reference_query,
   if (anyNA(out$n)) {
     missing_counts <- paste(out$abridged_query, out$year)[is.na(out$n)]
     n_missing <- length(missing_counts)
-    cli::cli_warn(
+    scopus_echo(missing_counts, cli::cli_warn(
       "No count returned for {n_missing} year-topic value{?s} ({.val {missing_counts}}); recorded as {.val NA}."
-    )
+    ))
   }
 
   # Sort comparison terms by descending average percentage; reference first.

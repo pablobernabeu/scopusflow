@@ -216,9 +216,9 @@ scopus_intersections <- function(concepts,
   if (anyNA(out$n)) {
     missing_labels <- out$label[is.na(out$n)]
     n_missing <- length(missing_labels)
-    cli::cli_warn(
+    scopus_echo(missing_labels, cli::cli_warn(
       "No count returned for {n_missing} quer{?y/ies} ({.val {missing_labels}}); recorded as {.val NA}."
-    )
+    ))
   }
 
   out <- out[, c("label", "query", "n", "type", "size", "members")]

@@ -32,10 +32,16 @@ scopus_print_line <- function(..., .envir = parent.frame()) {
 # in which a zero-width character stands as a word of its own, as it can in a
 # query pasted from a web page, so such a line goes without colour.
 scopus_echo_colours <- function(text) {
-  words <- strsplit(text, "[ \n]+")[[1L]]
+  words <- unlist(strsplit(text, "[ \n]+"))
   if (any(cli::ansi_nchar(words[nzchar(words)], "width") == 0L)) {
     1L
   } else {
     cli::num_ansi_colors()
   }
+}
+
+# Run `expr`, which shows a message of cli's that echoes `text`, in the colours
+# that text allows.
+scopus_echo <- function(text, expr) {
+  rlang::with_options(expr, cli.num_colors = scopus_echo_colours(text))
 }

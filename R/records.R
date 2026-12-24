@@ -544,7 +544,8 @@ print.scopus_records <- function(x, ...) {
   # When the query is the same for every row, lift it into the header and hide
   # the column to keep the table readable.
   body <- x
-  q <- unique(x$query)
+  # A set cut to some columns can lack this one.
+  q <- if ("query" %in% names(x)) unique(x$query)
   if (length(q) == 1L && !is.na(q)) {
     scopus_print_line("query: {.val {q}}")
     body <- x[setdiff(names(x), "query")]
