@@ -73,6 +73,8 @@ test_that("a query picked from a named vector resumes from its own checkpoints",
   plan <- scopus_plan(queries["main"], years = 2019:2020, partition = "year")
   expect_null(names(plan$query))
   expect_null(names(attr(plan, "base_query")))
+  expect_null(names(scopus_trend(queries["main"], years = 2019)$query))
+  calls <- 0L
   scopus_fetch_plan(plan, cache_dir = cache)
   expect_equal(calls, 2L)
   expect_no_warning(scopus_fetch_plan(plan, cache_dir = cache))

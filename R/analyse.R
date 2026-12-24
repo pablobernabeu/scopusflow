@@ -80,7 +80,7 @@ scopus_trend <- function(query,
   }
 
   out <- tibble::new_tibble(
-    list(query = rep(wrapped, length(years)), year = as.integer(years), n = n),
+    list(query = rep(unname(wrapped), length(years)), year = as.integer(years), n = n),
     nrow = length(years), class = "scopus_trend"
   )
   attr(out, "retrieved_at") <- stamp
