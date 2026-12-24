@@ -433,3 +433,21 @@ test_that("a legend of many topics fits the page", {
     5
   )
 })
+
+test_that("the caption stays on the page beside a wide margin of labels", {
+  skip_if_not_installed("ggplot2")
+  skip_if_not_installed("grid")
+  p <- plot_scopus_comparison(frame_of_topics(paste(ten_topics[1:4], "in energy storage")))
+  f <- tempfile(fileext = ".pdf")
+  grDevices::pdf(f, width = 7, height = 7)
+  on.exit({grDevices::dev.off(); unlink(f)}, add = TRUE)
+  print(p); grid::grid.force()
+  txt <- grid::grid.get("plot.caption", grep = TRUE, global = TRUE)$children[[1L]]
+  nms <- grid::grid.ls(viewports = TRUE, grobs = FALSE, print = FALSE)$name
+  grid::seekViewport(grep("^caption", nms, value = TRUE)[1])
+  right <- grid::current.transform()[3, 1] + grid::convertX(txt$x, "in", valueOnly = TRUE)
+  left <- right - grid::convertWidth(grid::grobWidth(txt), "in", valueOnly = TRUE)
+  grid::upViewport(0)
+  expect_gte(left, 0)
+  expect_lte(right, 7)
+})

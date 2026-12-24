@@ -311,7 +311,12 @@ plot_scopus_comparison <- function(x, pub_count_in_legend = TRUE,
       panel.grid.minor = ggplot2::element_blank(),
       panel.grid.major.x = ggplot2::element_blank(),
       plot.title.position = "plot",
-      plot.caption = ggplot2::element_text(colour = "grey45", size = 8),
+      # Right-aligned with the edge of the page, where the labels end, since the
+      # panel alone is narrower than the caption in a figure 7 inches wide.
+      plot.caption = ggplot2::element_text(
+        colour = "grey45", size = 8,
+        margin = ggplot2::margin(t = 6, r = 5.5 - label_room)
+      ),
       plot.margin = ggplot2::margin(5.5, label_room, 5.5, 5.5),
       legend.position = if (!has_legend) "none" else if (inside) "inside" else "top"
     )
