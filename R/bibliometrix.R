@@ -129,7 +129,7 @@ scopus_bibliometrix_name <- function(name) {
 # upper-cases every field. A missing or blank identifier stays NA, since the
 # prefix alone identifies nothing.
 scopus_bibliometrix_eid <- function(id) {
-  id <- trimws(as.character(id))
+  id <- scopus_trim(as.character(id))
   out <- rep(NA_character_, length(id))
   ok <- !is.na(id) & nzchar(id)
   out[ok] <- toupper(paste0("2-s2.0-", id[ok]))

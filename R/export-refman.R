@@ -10,23 +10,24 @@ scopus_refman_authors <- function(authors) {
   if (length(authors) != 1L || is.na(authors)) {
     return(character())
   }
-  parts <- trimws(strsplit(authors, ";", fixed = TRUE)[[1]])
+  parts <- scopus_trim(strsplit(authors, ";", fixed = TRUE)[[1]])
   parts[nzchar(parts)]
 }
 
 # Fold internal whitespace (including embedded newlines, which would break RIS
-# line structure) to single spaces.
+# line structure) to single spaces. White space is the Python twin's (see
+# scopus_space), since "[[:space:]]" misses the no-break space on Windows.
 scopus_refman_clean <- function(x) {
   if (length(x) != 1L || is.na(x)) {
     return("")
   }
-  trimws(gsub("[[:space:]]+", " ", as.character(x)))
+  scopus_trim(gsub(paste0(scopus_space, "+"), " ", as.character(x), perl = TRUE))
 }
 
 # TRUE when a field carries a usable value. A record set read back from CSV
 # holds "" where a live one holds NA, and neither is an identifier.
 scopus_refman_present <- function(x) {
-  length(x) == 1L && !is.na(x) && nzchar(trimws(as.character(x)))
+  length(x) == 1L && !is.na(x) && nzchar(scopus_trim(as.character(x)))
 }
 
 # The STANDARD view's dc:creator, and so the authors column of every R record
@@ -226,7 +227,7 @@ scopus_refman_keywords <- function(x) {
   if (!scopus_refman_present(x)) {
     return(character())
   }
-  parts <- trimws(strsplit(scopus_refman_clean(x), "[|;]")[[1]])
+  parts <- scopus_trim(strsplit(scopus_refman_clean(x), "[|;]")[[1]])
   parts[nzchar(parts)]
 }
 
@@ -240,7 +241,7 @@ scopus_refman_pages <- function(x) {
   pages <- scopus_refman_clean(x)
   ends <- regmatches(pages, regexec("^([^-]+)-([^-]+)$", pages))[[1]]
   if (length(ends) == 3L) {
-    ends <- trimws(ends[2:3])
+    ends <- scopus_trim(ends[2:3])
     if (all(nzchar(ends))) return(ends)
   }
   pages

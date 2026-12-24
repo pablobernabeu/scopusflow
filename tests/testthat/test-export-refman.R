@@ -449,7 +449,7 @@ test_that("a brace left unpaired in a title does not break the entry", {
 
 test_that("any title, abstract, author, source or keyword gives an entry BibTeX reads", {
   alphabet <- c("{", "}", "\\", "%", "$", "#", "&", "_", "~", "^", "\"", "@", ",", "=",
-                ";", "|", "(", ")", ".", " ", " ", "a", "DNA", "and", "\n", "\u00e9")
+                ";", "|", "(", ")", ".", " ", " ", "a", "DNA", "and", "\n", "\u00a0", "\u00e9")
   text <- function(n) {
     vapply(seq_len(n), function(i) {
       paste(sample(alphabet, sample(12L, 1L), replace = TRUE), collapse = "")
@@ -488,6 +488,20 @@ test_that("citation keys differ even when no year ends them, and a key that did 
   keys <- scopusflow:::scopus_disambiguate(rep("li2020", 28L))
   expect_identical(keys[c(1L, 2L, 27L, 28L)], c("li2020", "li2020a", "li2020z", "li202027"))
   expect_identical(scopusflow:::scopus_disambiguate(character()), character())
+})
+
+test_that("white space of any kind is folded and trimmed, as the Python twin does", {
+  # "[[:space:]]" misses the no-break space on Windows.
+  recs <- records_of(title = "A\u00a0DNA study", authors = "Li\u00a0X.;\u00a0Ono\u00a0Y.",
+                     doi = "10.1/a\u00a0", publication = "\u00a0", scopus_id = "1\u00a0")
+  expect_identical(parse_bibtex(as_bibtex(recs))[[1]]$fields, c(
+    author = "Li, X. and Ono, Y.", title = "A {DNA} study", doi = "10.1/a",
+    note = "Scopus ID: 1"
+  ))
+  expect_identical(as_ris(recs), paste(
+    "TY  - JOUR", "TI  - A DNA study", "AU  - Li, X.", "AU  - Ono, Y.", "DO  - 10.1/a",
+    "AN  - 2-s2.0-1", "DB  - Scopus", "N1  - Scopus ID: 1", "ER  - ", sep = "\n"
+  ))
 })
 
 test_that("a record with nothing to export still gives an entry BibTeX reads", {
