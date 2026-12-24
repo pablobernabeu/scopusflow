@@ -717,11 +717,13 @@ test_that("an overall total is claimed only when every cell reported one", {
   httr2::local_mocked_responses(function(req) {
     q <- httr2::url_parse(req$url)$query
     if (identical(q$date, "2019")) {
-      return(mock_json_response(list(`search-results` = list(entry = mock_entries(2L)))))
+      entries <- if (identical(q$start, "0")) mock_entries(2L) else list()
+      return(mock_json_response(list(`search-results` = list(entry = entries))))
     }
     mock_corpus(total = 2L)(req)
   })
   recs <- scopus_fetch_plan(scopus_plan("x", years = 2018:2019, partition = "year"))
+  expect_equal(nrow(recs), 4L)
   totals <- attr(recs, "cell_totals")$reported_total
   expect_equal(totals[1], 2)
   expect_true(is.na(totals[2]))
