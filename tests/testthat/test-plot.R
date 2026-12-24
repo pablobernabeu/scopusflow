@@ -328,7 +328,7 @@ test_that("each topic is named at its own last point", {
 test_that("the caption tells a missing count from an empty reference set", {
   skip_if_not_installed("ggplot2")
   lines_of <- function(cmp) {
-    strsplit(plot_scopus_comparison(cmp)$labels$caption, "\n", fixed = TRUE)[[1L]][-(1:2)]
+    strsplit(plot_scopus_comparison(cmp)$labels$caption, "\n", fixed = TRUE)[[1L]][-(1:3)]
   }
   # The topic's own count is missing, and the reference has 200 records.
   cmp <- frame_of(list(alpha = c(20, 22, 25), beta = c(40, 45, NA)), 2018:2020,
@@ -439,7 +439,7 @@ test_that("the caption stays on the page beside a wide margin of labels", {
   skip_if_not_installed("grid")
   p <- plot_scopus_comparison(frame_of_topics(paste(ten_topics[1:4], "in energy storage")))
   f <- tempfile(fileext = ".pdf")
-  grDevices::pdf(f, width = 7, height = 7)
+  grDevices::pdf(f, width = 5, height = 5)
   on.exit({grDevices::dev.off(); unlink(f)}, add = TRUE)
   print(p); grid::grid.force()
   txt <- grid::grid.get("plot.caption", grep = TRUE, global = TRUE)$children[[1L]]
@@ -449,7 +449,7 @@ test_that("the caption stays on the page beside a wide margin of labels", {
   left <- right - grid::convertWidth(grid::grobWidth(txt), "in", valueOnly = TRUE)
   grid::upViewport(0)
   expect_gte(left, 0)
-  expect_lte(right, 7)
+  expect_lte(right, 5)
 })
 
 test_that("a long reference and long row names are wrapped", {
