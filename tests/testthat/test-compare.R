@@ -130,6 +130,30 @@ test_that("each comparison query brackets the reference and the term", {
   )
 })
 
+test_that("the reference and the terms are sent and labelled without outer white space", {
+  local_scopus_test_env()
+  sent <- character()
+  httr2::local_mocked_responses(function(req) {
+    sent <<- c(sent, httr2::url_parse(req$url)$query$query)
+    mock_search_results(list(), total = 10L)
+  })
+  cmp <- scopus_compare_topics(" graphene ", c("carbon ", "\u00a0oxide"),
+                               years = 2020, field = "TITLE")
+  expect_identical(sent, c("TITLE(graphene)",
+                           "(TITLE(graphene)) AND (TITLE(carbon))",
+                           "(TITLE(graphene)) AND (TITLE(oxide))"))
+  expect_setequal(cmp$abridged_query, c("graphene", "carbon", "oxide"))
+  # A no-break space alone is no term, and a number no query.
+  sent <- character()
+  expect_error(scopus_compare_topics("graphene", c("carbon", "\u00a0"), 2020),
+               class = "scopus_error_bad_input")
+  expect_error(scopus_compare_topics("\u00a0", "carbon", 2020),
+               class = "scopus_error_bad_input")
+  expect_error(scopus_compare_topics(5, "carbon", 2020),
+               class = "scopus_error_bad_input")
+  expect_length(sent, 0L)
+})
+
 test_that("invalid inputs are rejected before any request", {
   local_scopus_test_env()
   expect_error(scopus_compare_topics("ref", character(0), 2015:2016),

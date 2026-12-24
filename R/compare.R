@@ -12,7 +12,8 @@
 #'   reference (for example `c("effect size", "Bayesian")`). Each is joined to
 #'   the reference as `(reference) AND (term)`, after `field` has wrapped each
 #'   side. A reference containing OR or AND NOT therefore keeps its meaning, and
-#'   every comparison set is a subset of the reference.
+#'   every comparison set is a subset of the reference. The reference and the
+#'   terms are trimmed of white space first, as [scopus_query()] trims its terms.
 #' @param years Integer vector of publication years, each counted on its own
 #'   (for example `2015:2020`), so `c(2015, 2020)` counts those two years alone,
 #'   as [scopus_trend()] does. It must be supplied, and an empty vector is
@@ -24,7 +25,8 @@
 #' @param verbose Logical. When `TRUE`, progress is reported.
 #' @return A tibble of class `scopus_comparison` with the columns `query` (the
 #'   full query used), `query_type` (`"reference"` or `"comparison"`),
-#'   `abridged_query` (the topic label for plotting), `year`, `n` (records that
+#'   `abridged_query` (the reference or the term as given, trimmed, which labels
+#'   the topic in the plot), `year`, `n` (records that
 #'   year, as a double, so that very large counts are exact), `reference_n`
 #'   (reference records that year, likewise a double), `comparison_percentage`
 #'   (`100 * n / reference_n`, or `NA` when `reference_n` is 0) and
@@ -79,13 +81,18 @@ scopus_compare_topics <- function(reference_query,
                                   verbose = FALSE) {
   view <- scopus_match_arg(view, c("STANDARD", "COMPLETE"))
   field <- scopus_check_field(field)
+  if (is.character(reference_query)) {
+    reference_query <- scopus_trim(reference_query)
+  }
   scopus_check_query(reference_query, field)
   if (!is.character(comparison_terms) || length(comparison_terms) == 0L ||
-      anyNA(comparison_terms) || !all(nzchar(trimws(comparison_terms)))) {
+      anyNA(comparison_terms) || !all(nzchar(scopus_trim(comparison_terms)))) {
     scopus_abort_bad_input(
       "`comparison_terms` must be a non-empty character vector of non-empty terms."
     )
   }
+  # Sent and labelled without the white space around it, as in the Python twin.
+  comparison_terms <- scopus_trim(comparison_terms)
   # Every term is checked before the first request, so a bad one cannot fail
   # the comparison after the reference counts have been paid for.
   for (term in comparison_terms) {
