@@ -14,10 +14,11 @@
 #' @return A character vector of cleaned DOIs, returned invisibly when `file` is
 #'   written.
 #' @details
-#' Normalisation trims surrounding whitespace and strips common resolver
-#' prefixes (`https://doi.org/`, `http://dx.doi.org/`, `doi:`) so that the same
-#' article is counted once even when its DOI is formatted differently in two
-#' records. Because DOIs are case-insensitive, comparison and deduplication
+#' Normalisation trims surrounding whitespace, the no-break space included, and
+#' strips common resolver prefixes (`https://doi.org/`, `http://dx.doi.org/`,
+#' `doi:`), also where one follows another (`doi: https://doi.org/`), so that
+#' the same article is counted once even when its DOI is formatted differently
+#' in two records. Because DOIs are case-insensitive, comparison and deduplication
 #' ignore case, while the output keeps the original casing.
 #' @seealso [scopus_diff_dois()] to compare two retrievals.
 #' @examples
@@ -97,8 +98,8 @@ scopus_extract_dois <- function(x, dedupe = TRUE, file = NULL) {
 #' scopus_diff_dois(old = baseline, new = later)
 #' @export
 scopus_diff_dois <- function(old, new) {
-  old_dois <- scopus_tidy_dois(scopus_as_doi_vector(old))
-  new_dois <- scopus_tidy_dois(scopus_as_doi_vector(new))
+  old_dois <- scopus_tidy_dois(scopus_as_doi_vector(old, "old"))
+  new_dois <- scopus_tidy_dois(scopus_as_doi_vector(new, "new"))
   n_old_without <- sum(is.na(old_dois))
   n_new_without <- sum(is.na(new_dois))
   old_dois <- old_dois[!is.na(old_dois)]
@@ -159,19 +160,27 @@ scopus_not_compared <- function(n_old, n_new, lacking) {
          " not compared")
 }
 
-# Coerce accepted inputs to a character vector of DOIs.
-scopus_as_doi_vector <- function(x) {
+# Coerce accepted inputs to a character vector of DOIs. `arg` is the caller's
+# own argument, which the errors name.
+scopus_as_doi_vector <- function(x, arg = "x", call = rlang::caller_env()) {
   if (is_scopus_records(x)) {
     return(x$doi)
   }
-  if (is.data.frame(x) && "doi" %in% names(x)) {
-    return(x$doi)
+  if (is.data.frame(x)) {
+    if ("doi" %in% names(x)) {
+      return(x$doi)
+    }
+    scopus_abort_bad_input(
+      sprintf("`%s` must have a `doi` column. %s", arg, scopus_found_columns(names(x))),
+      call = call
+    )
   }
   if (is.character(x)) {
     return(x)
   }
   scopus_abort_bad_input(
-    "`x` must be a `scopus_records` object or a character vector of DOIs."
+    sprintf("`%s` must be a `scopus_records` object or a character vector of DOIs.", arg),
+    call = call
   )
 }
 
@@ -185,12 +194,19 @@ scopus_clean_dois <- function(dois) {
 # that is missing or empty once cleaned, so that the result lines up with the
 # records (scopus_combine() keys each record on it). The resolver host and the
 # `doi:` label are removed separately so that a space after either (as in
-# "DOI: 10.1/x", common when DOIs are copied from a citation) does not survive.
+# "DOI: 10.1/x", common when DOIs are copied from a citation) does not survive,
+# and removed again until neither is left, since a reference list writes both
+# ("doi: https://doi.org/10.1/x"). The Python twin cleans a DOI the same way, and
+# both are held to tests/testthat/fixtures/doi-forms.json.
 scopus_tidy_dois <- function(dois) {
-  dois <- trimws(as.character(dois))
-  dois <- sub("^\\s*(https?://)?(www\\.)?(dx\\.)?doi\\.org/", "", dois, ignore.case = TRUE)
-  dois <- sub("^\\s*doi:\\s*", "", dois, ignore.case = TRUE)
-  dois <- trimws(dois)
+  dois <- scopus_trim(as.character(dois))
+  repeat {
+    before <- dois
+    dois <- sub("^(https?://)?(www\\.)?(dx\\.)?doi\\.org/", "", dois, ignore.case = TRUE)
+    dois <- scopus_trim(dois)
+    dois <- scopus_trim(sub("^doi:", "", dois, ignore.case = TRUE))
+    if (identical(dois, before)) break
+  }
   dois[!is.na(dois) & !nzchar(dois)] <- NA_character_
   dois
 }

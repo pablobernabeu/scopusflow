@@ -134,3 +134,38 @@ test_that("the diff orders its rows in byte order whatever the collation", {
   expect_identical(in_locale$doi[4:7], c("10.5555/JOINED.5", "10.5555/SIX.6",
                                          "10.5555/kept.1", "10.5555/moved"))
 })
+
+test_that("a DOI is cleaned as the shared table gives it, and as the Python twin cleans it", {
+  # The Python suite reads a byte-identical copy of this table. A resolver, a
+  # label or a no-break space left in the DOI would make one article count as
+  # two.
+  cases <- jsonlite::fromJSON(test_path("fixtures", "doi-forms.json"),
+                              simplifyVector = FALSE)$cases
+  inputs <- vapply(cases, function(case) case$input, character(1))
+  wanted <- vapply(cases, function(case) case$doi %||% NA_character_, character(1))
+  expect_identical(scopus_extract_dois(inputs, dedupe = FALSE), wanted[!is.na(wanted)])
+  d <- scopus_diff_dois(inputs, wanted)
+  expect_identical(attr(d, "n_old_without_doi"), sum(is.na(wanted)))
+  expect_true(all(d$status == "unchanged"))
+  # The merge, the record diff and the corpus keys clean a DOI the same way.
+  records <- scopusflow:::scopus_coerce_records(
+    data.frame(scopus_id = c("1", rep(NA, 3)),
+               doi = c("10.1/a", "doi: https://doi.org/10.1/A", "10.1/a\u00a0", "10.1/b"))
+  )
+  expect_identical(scopus_combine(records, dedupe = TRUE)$doi, c("10.1/a", "10.1/b"))
+  expect_identical(
+    as.character(scopus_diff_records(records[1, ], records[2:3, ])$status), "unchanged"
+  )
+  expect_identical(scopusflow:::scopus_tf_doi(records$doi),
+                   c("10.1/a", "10.1/a", "10.1/a", "10.1/b"))
+})
+
+test_that("a data frame without a doi column is refused by name", {
+  frame <- data.frame(DOI = "10.1/a", Title = "T")
+  expect_error(scopus_extract_dois(frame), class = "scopus_error_bad_input",
+               regexp = "`x` must have a `doi` column. Found 'DOI', 'Title'.", fixed = TRUE)
+  expect_error(scopus_diff_dois("10.1/a", frame), class = "scopus_error_bad_input",
+               regexp = "`new` must have a `doi` column. Found 'DOI', 'Title'.", fixed = TRUE)
+  expect_error(scopus_diff_dois(1, "10.1/a"), class = "scopus_error_bad_input",
+               regexp = "`old` must be", fixed = TRUE)
+})

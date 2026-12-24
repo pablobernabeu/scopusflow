@@ -27,10 +27,11 @@ list can be imported into a reference manager such as Zotero to assemble a
 bibliography.
 }
 \details{
-Normalisation trims surrounding whitespace and strips common resolver
-prefixes (\verb{https://doi.org/}, \verb{http://dx.doi.org/}, \verb{doi:}) so that the same
-article is counted once even when its DOI is formatted differently in two
-records. Because DOIs are case-insensitive, comparison and deduplication
+Normalisation trims surrounding whitespace, the no-break space included, and
+strips common resolver prefixes (\verb{https://doi.org/}, \verb{http://dx.doi.org/},
+\verb{doi:}), also where one follows another (\verb{doi: https://doi.org/}), so that
+the same article is counted once even when its DOI is formatted differently
+in two records. Because DOIs are case-insensitive, comparison and deduplication
 ignore case, while the output keeps the original casing.
 }
 \examples{
