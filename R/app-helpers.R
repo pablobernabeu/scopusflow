@@ -443,6 +443,15 @@ app_comparison_note <- function(n_terms, n_years) {
   )
 }
 
+# The options that shape a request, as set in this session, for the harvest's
+# worker to set in its own. The size check and the comparison run in the app's
+# process and read them there. An option left unset is left out, so the worker
+# keeps the package's default.
+app_request_settings <- function() {
+  shared <- c("scopusflow.timeout", "scopusflow.max_tries", "scopusflow.retry_backoff")
+  options()[intersect(shared, names(options()))]
+}
+
 # The notification for a harvest whose background worker failed. callr wraps
 # the worker's error in one of its own, whose message opens with "in callr
 # subprocess" and a deparsed call, and keeps the worker's condition as its

@@ -15,10 +15,16 @@
 # missing, so they go to the log alone. `warn = 1` prints each warning as it is
 # raised, where base R holds them back to the end and gives only their number
 # once there are more than ten.
+#
+# The child starts with none of its parent's options, so the parent passes the
+# institutional token it resolved and, in `settings`, the options that shape a
+# request (see app_request_settings()).
 app_fetch_worker <- function(query, years, field, view, partition,
-                             max_results, cache_dir, api_key) {
+                             max_results, cache_dir, api_key,
+                             inst_token = NULL, settings = list()) {
   options(cli.num_colors = 256L, cli.default_num_colors = 256L, crayon.enabled = TRUE,
           warn = 1L)
+  options(settings)
   short <- character()
   keep <- function(w) short <<- c(short, conditionMessage(w))
   records <- withCallingHandlers(
@@ -28,7 +34,7 @@ app_fetch_worker <- function(query, years, field, view, partition,
       )
       scopusflow::scopus_fetch_plan(
         plan, max_results = max_results, cache_dir = cache_dir,
-        resume = TRUE, api_key = api_key, verbose = TRUE
+        resume = TRUE, api_key = api_key, inst_token = inst_token, verbose = TRUE
       )
     },
     scopus_warning_capped = keep,
@@ -452,7 +458,8 @@ app_server <- function(input, output, session) {
           query = query_value(), years = years_value(),
           field = nzchar_or_null(input$field), view = input$view,
           partition = if (isTRUE(input$use_years)) "year" else "none",
-          max_results = max_value(), cache_dir = cache_dir, api_key = api_key()
+          max_results = max_value(), cache_dir = cache_dir, api_key = api_key(),
+          inst_token = scopus_inst_token(), settings = app_request_settings()
         ),
         stdout = logfile, stderr = "2>&1", supervise = TRUE
       )

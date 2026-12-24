@@ -620,6 +620,11 @@ temp file when launching the child. That is tolerated because the app is local
 and the file is the user's own and transient; the alternative of passing the key
 through the child's environment was rejected as it would lengthen the exposure
 window in the process environment without a net gain on a single-user machine.
+An institutional token is passed and exposed in the same way. The child has none
+of its parent's options, so a token set as `scopusflow.inst_token`, as the
+documentation allows, would otherwise reach the size check and the comparison
+and not the harvest. The options for the timeout and the retries are passed for
+the same reason.
 The app's interface packages (`shiny`, `bslib`, `callr`, `fansi`) stay in
 Suggests and are required only inside `run_app()`.
 

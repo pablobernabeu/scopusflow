@@ -588,6 +588,28 @@ test_that("the harvest's worker returns its completeness warnings and no others"
                    list(text = "Retrieved 40 records.", type = "message"))
 })
 
+test_that("the harvest's worker sends the token and keeps the settings it is given", {
+  local_scopus_test_env()
+  withr::local_options(cli.num_colors = 1L, cli.default_num_colors = 1L,
+                       crayon.enabled = FALSE, warn = 0L, scopusflow.timeout = NULL)
+  sent <- list()
+  httr2::local_mocked_responses(function(req) {
+    sent[[length(sent) + 1L]] <<- list(
+      token = "X-ELS-Insttoken" %in% names(req$headers),
+      timeout = getOption("scopusflow.timeout")
+    )
+    mock_search_results(list(), total = 0L)
+  })
+  harvest <- function(...) {
+    suppressMessages(app_fetch_worker("graphene", 2020, NULL, "STANDARD", "year", Inf,
+                                      NULL, "test-key", ...))
+  }
+  harvest()
+  harvest(inst_token = "invented-token", settings = list(scopusflow.timeout = 5))
+  expect_identical(sent, list(list(token = FALSE, timeout = NULL),
+                              list(token = TRUE, timeout = 5)))
+})
+
 test_that("the harvest's worker prints each warning as it is raised", {
   skip_if_not_installed("callr")
   skip_on_cran()
@@ -875,6 +897,41 @@ test_that("the Retrieval card shows the cap note after a capped harvest", {
     session$flushReact()
     expect_false(grepl("stopped", output$cap_note$html %||% "", fixed = TRUE))
   })
+})
+
+test_that("a harvest starts with the token and the settings of the app's session", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("callr")
+  # callr hands its child none of the parent's options, so a token set as an
+  # option reached the size check and the comparison and never the harvest.
+  local_scopus_test_env()
+  given <- NULL
+  testthat::local_mocked_bindings(
+    r_bg = function(func, args, ...) {
+      given <<- args
+      list(is_alive = function() TRUE, kill = function() TRUE)
+    },
+    .package = "callr"
+  )
+  start <- function() {
+    shiny::testServer(app_server, {
+      app_test_inputs(session, query = "graphene")
+      session$setInputs(fetch = 1)
+    })
+    given
+  }
+  withr::local_options(scopusflow.inst_token = "invented-token", scopusflow.timeout = 5,
+                       scopusflow.max_tries = 2L, scopusflow.retry_backoff = NULL)
+  args <- start()
+  expect_true(all(names(args) %in% names(formals(app_fetch_worker))))
+  expect_identical(args$inst_token, "invented-token")
+  expect_setequal(names(args$settings), c("scopusflow.timeout", "scopusflow.max_tries"))
+  expect_identical(args$settings$scopusflow.timeout, 5)
+  # The key has its own argument, so no option carries it.
+  expect_false("test-key" %in% unlist(args$settings))
+  # With no token there is none to send.
+  withr::local_options(scopusflow.inst_token = NULL)
+  expect_null(start()$inst_token)
 })
 
 test_that("a short harvest ends in a warning, with a note that stays", {
