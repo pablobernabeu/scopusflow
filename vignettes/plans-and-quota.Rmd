@@ -145,6 +145,13 @@ further to fetch. Likewise, a checkpoint fetched with `fields = "extended"`
 serves a core harvest with the extra columns dropped, while a core checkpoint
 is refetched with a warning for an extended harvest.
 
+A cell that came back with fewer records than the API reported is served from
+its checkpoint like any other, and the warning it gave when it was fetched is
+repeated. A new request would often return the same records and would spend the
+quota on every resume. If you think the cell was cut short by a passing fault,
+delete the checkpoint file the warning names, and the next call fetches that
+cell alone.
+
 To force a fresh retrieval, empty the managed cache with `scopus_cache_clear()`,
 which removes every plan's directory inside it. Both functions are shown below
 but not run, so building the article leaves any existing cache intact.
