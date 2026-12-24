@@ -49,7 +49,8 @@
 #'   retrieval stopped at it. `plan` is the one-cell plan the call ran,
 #'   `scopus_plan(query, years, field, view, page_size, partition = "none")`, so
 #'   the search record states the field tag and the year limit the request
-#'   carried. These attributes survive a `.rds` round trip through
+#'   carried, and `cell_totals` holds what that cell retrieved, as in
+#'   [scopus_fetch_plan()]. These attributes survive a `.rds` round trip through
 #'   [write_scopus_records()] but not a `.csv` one, which carries columns only.
 #'   A retrieval that comes back with fewer records than the API reported
 #'   warns with a `scopus_warning_shortfall`, as each cell of
@@ -109,6 +110,12 @@ scopus_fetch <- function(query,
   # the records. The paging mode is not part of a plan, and `paging` records it.
   attr(records, "plan") <- scopus_new_plan(query, years, field, view, page_size,
                                            partition = "none")
+  # What that cell retrieved, as scopus_fetch_plan() records it, so that the
+  # search record can still give it once the set has been filtered.
+  attr(records, "cell_totals") <- tibble::tibble(
+    cell = 1L, date = attr(records, "plan")$date, n_records = nrow(records),
+    reported_total = as.numeric(attr(records, "total_results") %||% NA_real_)
+  )
   records
 }
 

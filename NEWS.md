@@ -14,6 +14,24 @@
 * The example of `scopus_search_report()` and the plans-and-quota article record
   the installed version of scopusflow, where they recorded 0.3.0. The app
   article's picture of the script shows 0.5.0 and the new demo note.
+* The keywords-and-references article keeps the corpus it retrieves under its
+  own name, where a later chunk replaced it and `write_scopus_corpus()` then
+  failed for a reader who ran the article in order.
+
+## Fixes
+
+* `scopus_search_report()` gives the records retrieved and the records in the
+  set apart. A complete harvest that had since been filtered was called
+  incomplete, in the methods paragraph too, and the rows left were given as the
+  records identified from 'Scopus'. After a de-duplicated merge, item 15 and
+  the paragraph gave the rows kept as the records retrieved. Re-run a record
+  made from a filtered or de-duplicated set.
+* `scopus_combine()` counts the duplicates that earlier merges removed when it
+  is given a set that is itself merged. The search record of a cumulative set
+  built in steps gave too few records identified and too few duplicates
+  removed, and after a last merge without `dedupe` it said that none had been.
+  `rule` then lists every rule applied, and `shared_dois` and `filtered` are
+  new in the `combined` attribute.
 
 # scopusflow 0.5.0
 

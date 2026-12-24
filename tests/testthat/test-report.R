@@ -830,3 +830,83 @@ test_that("a harvest neither capped nor stopped reads as it always has", {
     expect_false(grepl("not run", text, fixed = TRUE))
   }
 })
+
+# A set that holds other than what was retrieved ---------------------------------
+
+test_that("a harvest filtered since it was retrieved is still complete", {
+  recs <- report_fixture()
+  report <- scopus_search_report(recs[recs$year >= 2020, ])
+  expect_identical(report$n_retrieved, 138L)
+  expect_identical(report$n_records, sum(example_records$year >= 2020))
+  held <- report$n_records
+  text <- format(report)
+  expect_match(text, "Records retrieved: 138\n", fixed = TRUE)
+  expect_match(text, sprintf("Records in the set: %d, after %d were taken out\n",
+                             held, 138L - held), fixed = TRUE)
+  expect_match(text, "every record the API reported as matching was retrieved", fixed = TRUE)
+  expect_match(text, "Records identified from Scopus: 138\n", fixed = TRUE)
+  expect_match(text, "138 records retrieved from Scopus, of 138 the API", fixed = TRUE)
+  expect_match(text, sprintf("of the %d in the set", held), fixed = TRUE)
+  para <- format(report, style = "paragraph")
+  expect_match(para, "The search retrieved 138 records, matching the 138", fixed = TRUE)
+  expect_match(para, sprintf(
+    "Since the retrieval, %d records have been taken out of the set, which leaves %d.",
+    138L - held, held), fixed = TRUE)
+  expect_no_match(para, "incomplete", fixed = TRUE)
+  # An unfiltered set reads as before.
+  expect_no_match(format(scopus_search_report(recs)), "in the set", fixed = TRUE)
+})
+
+test_that("a single search is reported by what it retrieved, once filtered", {
+  local_scopus_test_env()
+  httr2::local_mocked_responses(mock_corpus(9))
+  recs <- scopus_fetch("x", max_results = 3, page_size = 3)
+  report <- scopus_search_report(recs[1, ])
+  expect_identical(report$cells$n_records, 3L)
+  text <- format(report)
+  expect_match(text, "3 retrieved, 9 reported, stopped at the requested cap of 3", fixed = TRUE)
+  expect_match(text, "Records per cell were capped at 3.", fixed = TRUE)
+  expect_no_match(text, "did not bind", fixed = TRUE)
+})
+
+test_that("merges in steps give the PRISMA counts of one merge", {
+  a <- example_records[1:60, ]
+  b <- example_records[31:100, ]
+  d <- example_records[91:138, ]
+  ab <- scopus_combine(a, b, dedupe = TRUE)
+  steps <- scopus_combine(ab, d, dedupe = TRUE)
+  expect_identical(format(scopus_search_report(steps)),
+                   format(scopus_search_report(scopus_combine(a, b, d, dedupe = TRUE))))
+  text <- format(scopus_search_report(steps))
+  expect_match(text, "Records retrieved: 178\nRecords in the set: 143\n", fixed = TRUE)
+  expect_match(text, "Records identified from Scopus: 178\n", fixed = TRUE)
+  expect_match(text, "Duplicate records removed before screening: 35\n", fixed = TRUE)
+  expect_match(text, "15 Total records. 178 records retrieved from Scopus.", fixed = TRUE)
+
+  text <- format(scopus_search_report(scopus_combine(ab, d)))
+  expect_match(text, "Duplicate records removed before screening: 27\n", fixed = TRUE)
+  expect_match(text, "The last merge kept every record, so duplicates between its sets may remain.",
+               fixed = TRUE)
+  text <- format(scopus_search_report(scopus_combine(ab, d, dedupe = "id_or_doi")))
+  expect_match(text, "from 178 combined, in merges under different rules: matched on", fixed = TRUE)
+  expect_match(text, "lacks an identifier; matched on", fixed = TRUE)
+
+  para <- format(scopus_search_report(ab[1:50, ]), style = "paragraph")
+  expect_match(para, "Since the merge, 53 records have been taken out of the set, which leaves 50.",
+               fixed = TRUE)
+})
+
+test_that("a set filtered before its merge leaves the records identified unrecorded", {
+  recs <- report_fixture()
+  merged <- scopus_combine(recs[1:50, ], recs[51:138, ])
+  report <- scopus_search_report(merged)
+  expect_identical(report$n_retrieved, NA_integer_)
+  text <- format(report)
+  why <- "since records had been taken out of a set before it was merged"
+  expect_match(text, paste0("Records retrieved: unrecorded, ", why), fixed = TRUE)
+  expect_match(text, paste0("Records identified from Scopus: unrecorded, ", why), fixed = TRUE)
+  expect_identical(report$prisma$source[15], "author")
+  expect_match(format(report, style = "paragraph"),
+               paste0("How many records the search retrieved is unrecorded, ", why), fixed = TRUE)
+  expect_no_error(format(report, style = "markdown"))
+})

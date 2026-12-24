@@ -62,13 +62,14 @@ scopus_report_months <- function() {
 #'   `years`, `years_run` (the years of the cells a stopped harvest ran),
 #'   `cells` (a tibble of `cell`, `limit`, `n_records` and `reported_total`),
 #'   `searched_at` and `searched_until` (the earliest and latest retrieval
-#'   times), `version`, `n_records`, `n_with_doi`, `reported_total`,
+#'   times), `version`, `n_records` (the records in the set), `n_retrieved`
+#'   (the records the search retrieved), `n_with_doi`, `reported_total`,
 #'   `cells_reported` (how many cells reported a total), `stopped_early`,
 #'   `cells_planned`, `cells_run`, `not_run` (the cells a stopped harvest never
 #'   reached), `records_combined`, `duplicates_removed`,
 #'   `deduplicated`, `dedupe_rule` and `doi_conflicts` (the rule
-#'   [scopus_combine()] matched records by, and the DOIs it left shared across
-#'   identifiers), `snippet` and `prisma` (a tibble of `item`, `name`,
+#'   [scopus_combine()] matched records by, or the rules where merges differed,
+#'   and the DOIs it left shared across identifiers), `snippet` and `prisma` (a tibble of `item`, `name`,
 #'   `source` and `note`). A field the objects do not record is `NA`.
 #' @details
 #' Everything in the record comes from the objects handed to it. The dates of
@@ -83,7 +84,11 @@ scopus_report_months <- function() {
 #' recorded (the `cell_totals` attribute [scopus_fetch_plan()] attaches, or,
 #' for a set from a single search, its `total_results`), never an inference
 #' from the number of rows, and it is given overall only when every cell
-#' reported one. The duplicates removed are those [scopus_combine()] recorded
+#' reported one. The number retrieved is likewise what the cells or the merge
+#' recorded, so a set can be filtered before it is reported. The record then
+#' also says how many records the set holds. Where records were taken out of a
+#' set before it was merged, the number retrieved is unrecorded, so merge first
+#' and filter afterwards. The duplicates removed are those [scopus_combine()] recorded
 #' removing, matched by the rule it recorded. Where an attribute is absent, as
 #' it is for a set read back from a `.csv`, for the bundled corpus and for a
 #' cell resumed from a checkpoint written before these attributes existed, the
@@ -249,6 +254,7 @@ scopus_report_build <- function(records, plan) {
     searched_until = if (is.null(until)) NA else until,
     version = if (is.null(version)) NA_character_ else paste(version, collapse = ", "),
     n_records = if (is.null(records)) NA_integer_ else nrow(records),
+    n_retrieved = if (is.null(records)) NA_integer_ else scopus_records_retrieved(records),
     n_with_doi = if (is.null(records)) NA_integer_ else sum(!is.na(records$doi)),
     reported_total = total,
     cells_reported = n_cells_reported,
@@ -354,8 +360,8 @@ scopus_records_cap <- function(records) {
 # The per-cell table. A plan supplies the cells and their year limits; the
 # counts come from the `cell_totals` attribute scopus_fetch_plan() records, and
 # stay NA when the set never carried one (a CSV round trip, the bundled corpus,
-# a set assembled by hand). A set from a single search, as scopus_fetch()
-# returns, carries no cell counts, only its own total, so a plan with one cell,
+# a set assembled by hand). A merged set, or one from a single search saved by
+# version 0.5.0 or earlier, carries no cell counts, so a plan with one cell,
 # which stands for that search, takes the set's figures. A harvest stopped
 # part-way recorded only the cells it ran. When `joined` says the plan is the
 # one it ran (see scopus_report_stop()), those cells take their counts and the
@@ -379,7 +385,7 @@ scopus_report_cells <- function(records, plan, joined = FALSE) {
       out$n_records[at] <- as.integer(counts$n_records)
       out$reported_total[at] <- as.numeric(counts$reported_total)
     } else if (nrow(out) == 1L && !is.null(records)) {
-      out$n_records <- nrow(records)
+      out$n_records <- scopus_records_retrieved(records)
       out$reported_total <- scopus_report_total_results(records)
     }
     return(out)
@@ -388,7 +394,7 @@ scopus_report_cells <- function(records, plan, joined = FALSE) {
     return(tibble::tibble(
       cell = 1L,
       limit = NA_character_,
-      n_records = nrow(records),
+      n_records = scopus_records_retrieved(records),
       reported_total = scopus_report_total_results(records)
     ))
   }
@@ -461,10 +467,13 @@ scopus_report_combined <- function(combined, field) {
 }
 
 # The de-duplication rule a merge recorded, or NA where it recorded no rule this
-# version knows. A set merged by 0.4.0 or earlier recorded none.
+# version knows. A set merged by 0.4.0 or earlier recorded none. Merges of
+# merged sets can record several, with NA last where the last merge kept every
+# row.
 scopus_report_rule <- function(combined) {
   rule <- if (is.null(combined)) NULL else combined$rule
-  if (is.character(rule) && length(rule) == 1L && rule %in% scopus_dedupe_rules()) {
+  if (is.character(rule) && !is.na(rule[1L]) &&
+      all(rule %in% c(scopus_dedupe_rules(), NA))) {
     rule
   } else {
     NA_character_
@@ -474,27 +483,35 @@ scopus_report_rule <- function(combined) {
 # PRISMA-S item 16 as the merge recorded it: how many records were removed and
 # the rule that matched them. A set that records no rule was merged by 0.4.0,
 # whose rule is "id_then_doi", so it keeps the wording it was written with.
+# Merges under different rules name each of them, since no one rule describes
+# the set, and a last merge that kept every row may have left duplicates.
 # Where records with different identifiers share a DOI, the count is given, so
 # that the reviewer knows how many to check by hand.
 scopus_report_dedupe_note <- function(x) {
-  rule <- if (is.na(x$dedupe_rule)) "id_then_doi" else x$dedupe_rule
-  how <- switch(
-    rule,
-    id_or_shared_doi = "matched on a shared Scopus identifier, or on a shared DOI where one record lacks an identifier.",
-    id_or_doi = "matched on a shared Scopus identifier or a shared DOI, even where the identifiers differ.",
-    id_then_doi = "matched on the Scopus identifier and failing that the DOI."
-  )
+  rule <- if (is.na(x$dedupe_rule[1L])) "id_then_doi" else x$dedupe_rule
+  how <- c(
+    id_or_shared_doi = "matched on a shared Scopus identifier, or on a shared DOI where one record lacks an identifier",
+    id_or_doi = "matched on a shared Scopus identifier or a shared DOI, even where the identifiers differ",
+    id_then_doi = "matched on the Scopus identifier and failing that the DOI"
+  )[rule[!is.na(rule)]]
   note <- sprintf(
-    "%s duplicate records removed by scopus_combine() from %s combined, %s",
-    scopus_report_count(x$duplicates_removed), scopus_report_count(x$records_combined), how
+    "%s duplicate records removed by scopus_combine() from %s combined, %s%s.",
+    scopus_report_count(x$duplicates_removed), scopus_report_count(x$records_combined),
+    if (length(how) > 1L) "in merges under different rules: " else "",
+    paste(how, collapse = "; ")
   )
+  if (anyNA(rule)) {
+    note <- paste(note, "The last merge kept every record, so duplicates between its sets may remain.")
+  }
   conflicts <- x$doi_conflicts
   if (is.na(conflicts) || conflicts < 1L) {
     return(note)
   }
   n <- scopus_report_count(conflicts)
   noun <- if (conflicts == 1L) "DOI" else "DOIs"
-  paste(note, if (identical(rule, "id_or_doi")) {
+  paste(note, if (length(how) > 1L) {
+    sprintf("Records with different Scopus identifiers share %s %s.", n, noun)
+  } else if ("id_or_doi" %in% rule) {
     sprintf("Records with different Scopus identifiers were merged under %s shared %s.",
             n, noun)
   } else {
@@ -640,17 +657,20 @@ scopus_report_prisma <- function(x) {
   notes[14] <- "Whether the strategy was peer reviewed, and by whom."
 
   if (!is.na(x$n_records)) {
-    notes[15] <- if (isTRUE(x$stopped_early)) {
+    notes[15] <- if (is.na(x$n_retrieved)) {
+      sprintf("The number of records identified, which this set does not record, %s.",
+              scopus_report_filtered())
+    } else if (isTRUE(x$stopped_early)) {
       sprintf("%s records retrieved from Scopus before %s.",
-              scopus_report_count(x$n_records), scopus_report_stop_phrase(x))
+              scopus_report_count(x$n_retrieved), scopus_report_stop_phrase(x))
     } else if (is.na(x$reported_total)) {
       sprintf("%s records retrieved from Scopus. The API's own count of matching records is unrecorded.",
-              scopus_report_count(x$n_records))
+              scopus_report_count(x$n_retrieved))
     } else {
       sprintf("%s records retrieved from Scopus, of %s the API reported as matching.",
-              scopus_report_count(x$n_records), scopus_report_count(x$reported_total))
+              scopus_report_count(x$n_retrieved), scopus_report_count(x$reported_total))
     }
-    supplied <- c(supplied, 15L)
+    if (!is.na(x$n_retrieved)) supplied <- c(supplied, 15L)
   } else {
     notes[15] <- "The number of records identified, which this plan has not been run to produce."
   }
@@ -709,6 +729,28 @@ scopus_report_spans_days <- function(x) {
 }
 
 scopus_report_run <- function(x) !is.na(x$n_records)
+
+# Why a merged set can lack the number of records its searches retrieved.
+scopus_report_filtered <- function() {
+  "since records had been taken out of a set before it was merged"
+}
+
+# How many records have been taken out of the set, other than as duplicates,
+# since it was retrieved or merged. Zero where the number retrieved is
+# unrecorded, since nothing can then be counted.
+scopus_report_taken_out <- function(x) {
+  if (is.na(x$n_retrieved)) {
+    return(0L)
+  }
+  duplicates <- if (isTRUE(x$deduplicated)) x$duplicates_removed else NA_integer_
+  max(0L, x$n_retrieved - x$n_records - sum(duplicates, na.rm = TRUE))
+}
+
+# Whether the set holds other than the number of records retrieved, or may do,
+# so that the record has to give the two counts apart.
+scopus_report_differs <- function(x) {
+  scopus_report_run(x) && !identical(as.integer(x$n_retrieved), as.integer(x$n_records))
+}
 
 # A number of cells, as the record states it.
 scopus_report_cells_text <- function(n) {
@@ -801,8 +843,8 @@ scopus_report_cap_paragraph <- function(x) {
   }
   cap <- scopus_report_count(x$max_results)
   counts <- scopus_report_cap_counts(x)
-  if (!is.na(x$reported_total) && x$n_records < x$reported_total &&
-      counts$capped == counts$short) {
+  if (!is.na(x$reported_total) && !is.na(x$n_retrieved) &&
+      x$n_retrieved < x$reported_total && counts$capped == counts$short) {
     sprintf("Records per cell were capped at %s, which accounts for the whole shortfall.", cap)
   } else {
     sprintf("Records per cell were capped at %s, and %s of %s stopped at that cap.",
@@ -864,8 +906,19 @@ scopus_report_pairs <- function(x) {
   }
   software <- if (is.na(x$version)) "unrecorded" else paste("scopusflow", x$version)
 
-  retrieved <- if (!run) "none, this plan has not been run" else {
-    scopus_report_count(x$n_records)
+  retrieved <- if (!run) {
+    "none, this plan has not been run"
+  } else if (is.na(x$n_retrieved)) {
+    paste0("unrecorded, ", scopus_report_filtered())
+  } else {
+    scopus_report_count(x$n_retrieved)
+  }
+  # A set that holds other than what was retrieved says so on a line of its own.
+  taken_out <- scopus_report_taken_out(x)
+  held <- scopus_report_count(x$n_records)
+  if (taken_out > 0L) {
+    held <- sprintf("%s, after %s %s taken out", held, scopus_report_count(taken_out),
+                    if (taken_out == 1L) "was" else "were")
   }
   missing_cells <- nrow(x$cells) - x$cells_reported
   # The cells a stopped harvest never reached were never counted, which is not
@@ -895,14 +948,14 @@ scopus_report_pairs <- function(x) {
     not_run
   } else if (stopped) {
     paste("incomplete,", scopus_report_stop_phrase(x))
-  } else if (is.na(x$reported_total)) {
+  } else if (is.na(x$reported_total) || is.na(x$n_retrieved)) {
     unknown <- "unrecorded, since the number of records the API reported as matching is not known"
     if (cap_counts$capped > 0L) paste0(unknown, ", and ", capped_cells) else unknown
-  } else if (x$n_records >= x$reported_total) {
+  } else if (x$n_retrieved >= x$reported_total) {
     "every record the API reported as matching was retrieved"
   } else {
     short <- sprintf("%s of the %s records reported as matching were retrieved",
-                     scopus_report_count(x$n_records), scopus_report_count(x$reported_total))
+                     scopus_report_count(x$n_retrieved), scopus_report_count(x$reported_total))
     if (cap_counts$capped > 0L && cap_counts$capped == cap_counts$short) {
       sprintf("%s, a shortfall due to the requested cap of %s records per cell", short, cap)
     } else if (cap_counts$capped > 0L) {
@@ -923,7 +976,8 @@ scopus_report_pairs <- function(x) {
     "unrecorded, no de-duplication step was recorded for this set"
   }
   doi <- if (!run) not_run else {
-    sprintf("%s of %s", scopus_report_count(x$n_with_doi), scopus_report_count(x$n_records))
+    sprintf(if (scopus_report_differs(x)) "%s of the %s in the set" else "%s of %s",
+            scopus_report_count(x$n_with_doi), scopus_report_count(x$n_records))
   }
 
   rbind(
@@ -938,6 +992,7 @@ scopus_report_pairs <- function(x) {
     c("Date searched", searched),
     c("Software", software),
     c("Records retrieved", retrieved),
+    if (scopus_report_differs(x)) c("Records in the set", held),
     c("Records reported as matching", reported),
     c("Completeness", completeness),
     c("Duplicates removed", duplicates),
@@ -1025,23 +1080,27 @@ scopus_report_cell_table <- function(x) {
 # The identification counts of the PRISMA 2020 flow diagram, which asks for the
 # records identified per database and the duplicates removed before screening.
 # Identification is counted before duplicates are taken out, so where a merge
-# recorded how many records went into it, that is the figure. Giving the
-# surviving row count instead would put two numbers in the box that cannot both
-# be right: the diagram subtracts the duplicates removed from the records
-# identified to get the records screened, and 138 identified less 11 removed is
-# not the 138 rows the set holds.
+# recorded how many records went into it, that is the figure, and where the set
+# has been filtered since, what its cells retrieved. Giving the surviving row
+# count instead would put two numbers in the box that cannot both be right: the
+# diagram subtracts the duplicates removed from the records identified to get
+# the records screened, and 138 identified less 11 removed is not the 138 rows
+# the set holds.
 scopus_report_identification <- function(x) {
   identified <- if (!scopus_report_run(x)) {
     "unrecorded, this plan has not been run"
+  } else if (is.na(x$n_retrieved)) {
+    paste0("unrecorded, ", scopus_report_filtered())
   } else if (!is.na(x$records_combined)) {
     scopus_report_count(x$records_combined)
   } else {
-    scopus_report_count(x$n_records)
+    scopus_report_count(x$n_retrieved)
   }
   removed <- if (!scopus_report_run(x)) {
     "unrecorded, this plan has not been run"
   } else if (isTRUE(x$deduplicated) && !is.na(x$duplicates_removed)) {
-    scopus_report_count(x$duplicates_removed)
+    paste0(scopus_report_count(x$duplicates_removed),
+           if (is.na(x$n_retrieved)) " in the merges this set records" else "")
   } else if (isFALSE(x$deduplicated)) {
     "none, the sets were combined without de-duplication"
   } else {
@@ -1239,29 +1298,33 @@ scopus_report_paragraph <- function(x) {
       sentences <- c(sentences,
                      paste0(scopus_report_stop_clause(x), ", so the harvest is incomplete."))
     }
-    counts <- if (stopped) {
-      sprintf("The search retrieved %s records.", scopus_report_count(x$n_records))
-    } else if (!is.na(x$reported_total) && x$n_records >= x$reported_total) {
+    counts <- if (is.na(x$n_retrieved)) {
+      sprintf("How many records the search retrieved is unrecorded, %s, so the harvest cannot be shown to be complete.",
+              scopus_report_filtered())
+    } else if (stopped) {
+      sprintf("The search retrieved %s records.", scopus_report_count(x$n_retrieved))
+    } else if (!is.na(x$reported_total) && x$n_retrieved >= x$reported_total) {
       sprintf("The search retrieved %s records, matching the %s the API reported, so every reported record was retrieved.",
-              scopus_report_count(x$n_records), scopus_report_count(x$reported_total))
+              scopus_report_count(x$n_retrieved), scopus_report_count(x$reported_total))
     } else if (!is.na(x$reported_total)) {
       sprintf("The search retrieved %s records of the %s the API reported as matching, so the harvest is incomplete.",
-              scopus_report_count(x$n_records), scopus_report_count(x$reported_total))
+              scopus_report_count(x$n_retrieved), scopus_report_count(x$reported_total))
     } else if (x$cells_reported > 0L) {
       sprintf("The search retrieved %s records. The API's count of matching records is missing for %s of the %s cells, so no overall total is given.",
-              scopus_report_count(x$n_records),
+              scopus_report_count(x$n_retrieved),
               scopus_report_count(nrow(x$cells) - x$cells_reported),
               scopus_report_count(nrow(x$cells)))
     } else {
       sprintf("The search retrieved %s records. The API's own count of matching records was not recorded, so the harvest cannot be shown to be complete.",
-              scopus_report_count(x$n_records))
+              scopus_report_count(x$n_retrieved))
     }
     # Named outright. "Of these" would, in the branches above, end up next to
     # the cells or the matching records and so point at the wrong noun.
+    with_doi <- scopus_report_count(x$n_with_doi)
+    differs <- scopus_report_differs(x)
     sentences <- c(
       sentences, counts, scopus_report_cap_paragraph(x),
-      sprintf("Of the records retrieved, %s carry a DOI.",
-              scopus_report_count(x$n_with_doi))
+      if (!differs) sprintf("Of the records retrieved, %s carry a DOI.", with_doi)
     )
     dedupe <- if (isTRUE(x$deduplicated) && !is.na(x$duplicates_removed)) {
       sprintf("De-duplication removed %s records from the %s combined.",
@@ -1272,7 +1335,18 @@ scopus_report_paragraph <- function(x) {
     } else {
       "No de-duplication step was recorded for this set."
     }
-    sentences <- c(sentences, dedupe)
+    # The records a set holds come after what was removed from it.
+    held <- scopus_report_count(x$n_records)
+    taken_out <- scopus_report_taken_out(x)
+    sentences <- c(sentences, dedupe, if (differs && taken_out > 0L) {
+      sprintf("Since the %s, %s been taken out of the set, which leaves %s. Of these, %s carry a DOI.",
+              if (is.na(x$records_combined)) "retrieval" else "merge",
+              paste(scopus_report_count(taken_out),
+                    if (taken_out == 1L) "record has" else "records have"),
+              held, with_doi)
+    } else if (differs) {
+      sprintf("The set holds %s records, of which %s carry a DOI.", held, with_doi)
+    })
     sentences <- c(sentences, if (is.na(x$version)) {
       "The version of scopusflow that produced this set is unrecorded."
     } else {

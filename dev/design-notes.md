@@ -1193,7 +1193,8 @@ warns on a cell that came back shorter than the API said it should, which closes
 a parity gap: the Python twin has warned on a shortfall since 0.3.0 and the
 warning text is byte-identical between them. `scopus_combine()` records `n_in`,
 `n_out`, `n_removed` and `deduplicated`, a count that exists only at the moment
-of the merge. Retrievals also record `paging`, since an offset-paged query stops
+of the merge. A merge of merged sets adds up what they recorded, so a
+cumulative set built in steps has the counts of one merge. Retrievals also record `paging`, since an offset-paged query stops
 at the API's ceiling where a cursor-paged one does not, and the record has to
 say which was used.
 
@@ -1205,14 +1206,23 @@ host language; both suites evaluate the snippet they emit over a grid of plans
 and assert it rebuilds an identical plan, which is the executable form of the
 report's central claim.
 
+The records retrieved and the records in the set are two counts, since a set
+is often filtered before it is written up. The record takes the first from the
+cells' own counts, or from the records supplied to a merge, and gives the
+second on a line of its own where the two differ. Taking the row count for the
+number retrieved would call a complete harvest incomplete once it was
+screened. A set filtered before it was merged is the one case that leaves the
+number retrieved unrecorded. Its earlier counts cannot be added up, because two
+parts of one harvest, merged again, would each bring the whole count.
+
 The same honesty rule settles four further details. Without a plan, the year
 limit is unrecorded, not absent, since this package sends the year as the
 request's `date` parameter, which the records never see. The cell then reads
 "year limit unrecorded", and item 8 stays with the author, since the expression
 is recorded but the field tag and limits it was sent with are not.
-`scopus_fetch()` therefore attaches the one-cell plan it ran, and a one-cell
-plan takes the set's own counts, since it stands for the one search they come
-from. Years are read back from the cells' limits, and year cells with gaps
+`scopus_fetch()` therefore attaches the one-cell plan it ran, with that cell's
+counts, and a one-cell plan given for a set without cell counts takes the set's
+own, since it stands for the one search they come from. Years are read back from the cells' limits, and year cells with gaps
 between them are listed ("2015, 2020 and 2025"), because a span over the gaps
 would claim years no cell searched. Within such a list, a run of three or more
 years is still written as a span, so that a decade is not spelled out year by
