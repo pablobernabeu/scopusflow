@@ -27,7 +27,8 @@ meaning all available records up to the API ceiling. With the default
 offset-based paging, the 'Scopus' Search API refuses offsets of 5000 or
 more, so a single query yields at most 5000 records. One that matches
 more, with \code{max_results} above 5000, gives a \code{scopus_warning_capped}
-warning. Set \code{cursor = TRUE}, or partition the search by year with
+warning, and so does one that reaches 5000 records when the response gave
+no total. Set \code{cursor = TRUE}, or partition the search by year with
 \code{\link[=scopus_plan]{scopus_plan()}}, to go beyond that.}
 
 \item{view}{Either \code{"STANDARD"} or \code{"COMPLETE"}. \code{COMPLETE} adds an
