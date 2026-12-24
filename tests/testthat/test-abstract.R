@@ -657,6 +657,52 @@ test_that("a zero-based startref cannot loop, and the gap it leaves is warned ab
   expect_equal(attr(ab, "n_requests"), 3L)
 })
 
+test_that("a short reference list served from its checkpoint warns again", {
+  local_scopus_test_env()
+  cache <- withr::local_tempdir()
+  log <- new.env()
+  httr2::local_mocked_responses(mock_ref_pages(103L, ignore_startref = TRUE, log = log))
+  retrieve <- function() {
+    scopus_abstract("10.1/x", view = "REF", include = "references", cache_dir = cache)
+  }
+  first <- expect_warning(ab <- retrieve(), class = "scopus_warning_incomplete_references")
+  spent <- length(log$urls)
+  again <- expect_warning(resumed <- retrieve(),
+                          class = "scopus_warning_incomplete_references")
+  expect_length(log$urls, spent)
+  expect_identical(resumed$references, ab$references)
+  expect_identical(
+    conditionMessage(again),
+    paste0(conditionMessage(first), " The row was served from the checkpoint ",
+           file.path(cache, "id-REF-paged-references-10_1_x.rds"),
+           ". Delete that file to retrieve the identifier again.")
+  )
+  # The count the checkpoint keeps stays out of the result.
+  expect_null(attr(ab, "reference_count"))
+
+  # A checkpoint that records no count is served as it is.
+  file <- list.files(cache, full.names = TRUE)
+  row <- readRDS(file)
+  attr(row, "reference_count") <- NULL
+  saveRDS(row, file)
+  expect_no_warning(retrieve())
+})
+
+test_that("a document that reports references and returns none is warned about", {
+  # As the Python twin warns, since the empty list would otherwise read as a
+  # document that cites nothing.
+  local_scopus_test_env()
+  httr2::local_mocked_responses(function(req) {
+    mock_abstract_full(core = list(`prism:doi` = "10.1/x"), refcount = 12)
+  })
+  expect_warning(
+    ab <- scopus_abstract("10.1/x", view = "FULL", include = "references"),
+    "reports 12 references but only 0 were returned",
+    class = "scopus_warning_incomplete_references"
+  )
+  expect_equal(nrow(ab$references[[1]]), 0L)
+})
+
 test_that("an empty REF page ends the paging", {
   local_scopus_test_env()
   calls <- 0L

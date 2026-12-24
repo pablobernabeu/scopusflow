@@ -966,6 +966,18 @@ capped exploratory run poisoned the full harvest that followed. The manifest
 records whether the cap actually bit. One that never did leaves the checkpoint
 usable for any later request, so the common case costs no extra quota.
 
+A cell that came back shorter than the API reported is checkpointed and served
+like any other, with its warning repeated each time. Fetching it again on every
+resume was considered and rejected. The API's total can stay above what the API
+returns, and such a cell would spend its requests on every resume without ever
+being finished, in a harvest that otherwise resumes offline. The repeated
+warning names the checkpoint to delete, which fetches that one cell again where
+`resume = FALSE` would fetch them all. An offset cell cut at the 5000-record
+ceiling repeats its capped warning too, and names no file, since fetching it
+again would stop at the same record. A row of `scopus_abstract()` whose
+reference list is shorter than its document's count follows the same rule, and
+the Python twin does the same in both places.
+
 A checkpoint without a manifest is served as before when the query in its
 records matches the cell. An empty one is served too, since it has no query
 values to contradict the cell. That branch is kept for files this package did
