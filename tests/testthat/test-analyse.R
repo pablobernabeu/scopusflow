@@ -354,3 +354,48 @@ test_that("plots reject empty trend and top objects with a typed condition", {
   expect_equal(nrow(empty_top), 0L)
   expect_error(plot_scopus_top(empty_top), class = "scopus_error_bad_input")
 })
+
+trend_of <- function(years, n) {
+  tr <- tibble::tibble(query = "q", year = years, n = n)
+  class(tr) <- c("scopus_trend", class(tr))
+  tr
+}
+
+test_that("a year without a count leaves a gap in the area, and the caption names it", {
+  skip_if_not_installed("ggplot2")
+  p <- plot_scopus_trend(trend_of(2015:2020, c(10, 12, NA, 30, 20, 15)))
+  expect_identical(p$labels$caption,
+                   "Source: 'Scopus' Search API. Years 2015 to 2020.\nNo count for 2017.")
+  # The area keeps the year, with no height there, where geom_area() would drop
+  # the row and shade the straight line between its neighbours.
+  area <- ggplot2::ggplot_build(p)$data[[1L]]
+  expect_equal(area$ymax[match(2015:2020, area$x)], c(10, 12, NA, 30, 20, 15))
+  expect_equal(unique(area$ymin), 0)
+
+  expect_null(scopus_missing_note(2015:2016, c(0, 3)))
+  expect_identical(scopus_missing_note(2015:2017, c(NA, 3, NA)), "No count for 2015, 2017.")
+  expect_identical(scopus_missing_note(2001:2012, rep(NA_real_, 12)),
+                   "No count for 12 of the years.")
+})
+
+test_that("the axes of a trend show whole counts and years within the span", {
+  skip_if_not_installed("ggplot2")
+  breaks_of <- function(p, axis) {
+    b <- ggplot2::ggplot_build(p)$layout$panel_params[[1]][[axis]]$breaks
+    b[!is.na(b)]
+  }
+  for (top in c(1, 2, 3, 5, 10, 12, 19, 25, 400)) {
+    b <- breaks_of(plot_scopus_trend(trend_of(2018:2020, c(top, 0, 1))), "y")
+    expect_true(all(b == round(b)))
+    expect_gte(length(b), 2L)
+  }
+  b <- breaks_of(ggplot2::autoplot(example_records[1:2, ]), "y")
+  expect_true(all(b == round(b)))
+  top <- structure(
+    tibble::new_tibble(list(value = "Carbon", n = 1L), nrow = 1L, class = "scopus_top"),
+    by = "source"
+  )
+  expect_equal(breaks_of(plot_scopus_top(top), "x"), 0:1)
+  b <- breaks_of(plot_scopus_trend(trend_of(2000:2024, 1:25)), "x")
+  expect_equal(b, seq(2000, 2020, 5))
+})

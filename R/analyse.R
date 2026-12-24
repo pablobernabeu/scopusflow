@@ -247,3 +247,18 @@ scopus_incomplete_note <- function(years, retrieved_at) {
     sprintf("%d and later years were incomplete when retrieved on %s.", late[1L], day)
   }
 }
+
+# The note a trend figure carries when a year has no count, which leaves a gap
+# in the line. NULL when every year has one. A long list of years would run off
+# the page, so beyond ten the note gives their number. The Python twin words the
+# note identically.
+scopus_missing_note <- function(years, n) {
+  gone <- sort(unique(years[is.na(n)]))
+  if (length(gone) == 0L) {
+    return(NULL)
+  }
+  if (length(gone) > 10L) {
+    return(sprintf("No count for %d of the years.", length(gone)))
+  }
+  sprintf("No count for %s.", paste(gone, collapse = ", "))
+}

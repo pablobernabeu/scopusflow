@@ -128,12 +128,6 @@ plot_scopus_comparison <- function(x, pub_count_in_legend = TRUE,
   }
 
   yrs <- sort(unique(df$year))
-  brk <- if (length(yrs) > 12L) {
-    p <- pretty(yrs)
-    p[p == round(p)]
-  } else {
-    yrs
-  }
   one_year <- length(yrs) == 1L
   # Each topic's own last point, since a topic can end before the others do. The
   # rows are in year order within each topic.
@@ -286,7 +280,7 @@ plot_scopus_comparison <- function(x, pub_count_in_legend = TRUE,
 
   p <- p +
     ggplot2::scale_x_continuous(
-      breaks = brk, minor_breaks = NULL,
+      breaks = scopus_year_breaks(yrs), minor_breaks = NULL,
       limits = if (one_year) yrs + c(-0.5, 0.5) else NULL,
       expand = ggplot2::expansion(mult = c(0.01, if (labelled) 0.03 else 0.02))
     ) +
