@@ -118,3 +118,14 @@ test_that("as_bibliometrix adds DE, DT, VL and IS only when the set carries thei
   m <- as_bibliometrix(example_records)
   expect_identical(names(m), c("AU", "TI", "SO", "DI", "PY", "TC", "UT", "DB"))
 })
+
+test_that("as_bibliometrix gives a set without records a frame without rows", {
+  complete <- scopus_records(list(entry = list()), view = "COMPLETE", fields = "extended")
+  for (empty in list(example_records[0, ], scopus_records(list(entry = list())), complete)) {
+    m <- as_bibliometrix(empty)
+    expect_s3_class(m, "bibliometrixDB")
+    expect_identical(nrow(m), 0L)
+    expect_type(m$DB, "character")
+  }
+  expect_named(m, c("AU", "TI", "SO", "DI", "PY", "TC", "UT", "DB", "DE", "DT", "VL", "IS"))
+})

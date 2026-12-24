@@ -72,7 +72,9 @@ as_bibliometrix <- function(x) {
     PY = x$year,
     TC = x$citations,
     UT = scopus_bibliometrix_eid(x$scopus_id),
-    DB = "SCOPUS",
+    # One value per record, since data.frame() refuses to pair a single value
+    # with the empty columns of a set without records.
+    DB = rep("SCOPUS", nrow(x)),
     stringsAsFactors = FALSE
   )
   if ("authkeywords" %in% names(x)) {
