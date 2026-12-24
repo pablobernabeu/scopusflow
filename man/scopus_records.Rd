@@ -67,7 +67,9 @@ years with \code{partition = "none"} searches 2015 to 2020 and draws all six.
 Without a plan, or with one that sent no year limit, the bars run from the
 first year in the records to the last. When a \code{max_results} cap stopped any
 cell of the retrieval, a caption says that the bars count records
-retrieved, not publications per year. When the years plotted reach the
+retrieved, not publications per year. When records have been taken out of
+the set since it was retrieved, the caption says that a year can show fewer
+than its search found. When the years plotted reach the
 year of the recorded \code{retrieved_at}, the caption also says that year was
 incomplete when the records were retrieved, as \code{\link[=plot_scopus_trend]{plot_scopus_trend()}} does.
 

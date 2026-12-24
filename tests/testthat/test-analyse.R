@@ -399,3 +399,19 @@ test_that("the axes of a trend show whole counts and years within the span", {
   b <- breaks_of(plot_scopus_trend(trend_of(2000:2024, 1:25)), "x")
   expect_equal(b, seq(2000, 2020, 5))
 })
+
+test_that("autoplot() says when records have been taken out of a set", {
+  note <- paste("Records have been taken out of this set,",
+                "so a year can show fewer than its search found.", sep = "\n")
+  recs <- example_records
+  attr(recs, "retrieved_at") <- NULL
+  attr(recs, "cell_totals") <- data.frame(cell = 1L, n_records = nrow(recs))
+  caption <- function(x) ggplot2::autoplot(x)$labels$caption
+  expect_null(caption(recs))
+  expect_identical(caption(recs[recs$year != 2020, ]), note)
+  # Duplicates that a merge removed are no loss, and records cut later are one.
+  merged <- scopus_combine(recs, recs, dedupe = TRUE)
+  expect_null(caption(merged))
+  expect_identical(caption(merged[-1L, ]), note)
+  expect_identical(caption(scopus_combine(recs[-1L, ], recs, dedupe = TRUE)), note)
+})

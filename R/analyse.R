@@ -248,6 +248,21 @@ scopus_incomplete_note <- function(years, retrieved_at) {
   }
 }
 
+# The note a figure of a record set carries when records have been taken out of
+# it since it was retrieved or merged, by hand or in a screening. A year the set
+# was cut to leave out is drawn as zero, as is one whose records were all
+# screened out, and the note keeps either from being read as a year without
+# publications. NULL when nothing was taken out. The Python twin words the note
+# identically.
+scopus_filtered_note <- function(records) {
+  merge <- attr(records, "combined")
+  held <- if (is.null(merge)) scopus_records_retrieved(records) else merge$n_out
+  if (isTRUE(merge$filtered) || isTRUE(nrow(records) < held)) {
+    paste("Records have been taken out of this set,",
+          "so a year can show fewer than its search found.", sep = "\n")
+  }
+}
+
 # The note a trend figure carries when a year has no count, which leaves a gap
 # in the line. NULL when every year has one. A long list of years would run off
 # the page, so beyond ten the note gives their number. The Python twin words the

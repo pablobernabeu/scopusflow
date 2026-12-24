@@ -162,7 +162,9 @@ plot_scopus_top <- function(x, ...) {
 #'   Without a plan, or with one that sent no year limit, the bars run from the
 #'   first year in the records to the last. When a `max_results` cap stopped any
 #'   cell of the retrieval, a caption says that the bars count records
-#'   retrieved, not publications per year. When the years plotted reach the
+#'   retrieved, not publications per year. When records have been taken out of
+#'   the set since it was retrieved, the caption says that a year can show fewer
+#'   than its search found. When the years plotted reach the
 #'   year of the recorded `retrieved_at`, the caption also says that year was
 #'   incomplete when the records were retrieved, as [plot_scopus_trend()] does.
 #' @exportS3Method ggplot2::autoplot
@@ -192,6 +194,7 @@ autoplot.scopus_records <- function(object, ...) {
       scopus_report_count(cap$cap)
     )
   }
+  captions <- c(captions, scopus_filtered_note(object))
   # A combined set carries the earliest of its parts' times, since it is only
   # as fresh as its oldest part.
   captions <- c(captions, scopus_incomplete_note(yc$year, attr(object, "retrieved_at")))
