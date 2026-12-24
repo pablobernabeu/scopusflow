@@ -18,6 +18,11 @@ test_that("field tags are normalised and validated", {
   expect_error(scopus_plan("x", field = ""), class = "scopus_error_bad_input")
 })
 
+test_that("a field tag is trimmed of a no-break space, and a query of nothing else is refused", {
+  expect_identical(scopus_plan("x", field = "\u00a0title\u00a0")$query, "TITLE(x)")
+  expect_error(scopus_plan("\u00a0"), class = "scopus_error_bad_input")
+})
+
 test_that("year range collapses to a date string for partition none", {
   p <- scopus_plan("x", years = 2015:2020)
   expect_equal(p$date, "2015-2020")

@@ -224,13 +224,13 @@ scopus_abstract <- function(ids,
     )
   }
   if (!is.character(ids) || length(ids) == 0L || anyNA(ids) ||
-      !all(nzchar(trimws(ids)))) {
+      !all(nzchar(scopus_trim(ids)))) {
     scopus_abort_bad_input(
       "`ids` must be a non-empty character vector of identifiers."
     )
   }
   # Unnamed, since a checkpoint is matched on its identifier alone.
-  ids <- unname(trimws(ids))
+  ids <- unname(scopus_trim(ids))
   if (by == "scopus_id") {
     ids <- sub("^SCOPUS_ID:", "", ids)
   }

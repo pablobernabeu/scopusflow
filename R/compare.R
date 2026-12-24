@@ -129,7 +129,12 @@ scopus_compare_topics <- function(reference_query,
   )
 
   for (term in comparison_terms) {
-    if (verbose) cli::cli_inform("Counting comparison term {.val {term}}.")
+    if (verbose) {
+      rlang::with_options(
+        cli::cli_inform("Counting comparison term {.val {term}}."),
+        cli.num_colors = scopus_echo_colours(term)
+      )
+    }
     term_wrapped <- scopus_wrap_field(term, field)
     # Both sides are bracketed, as in scopus_intersections(). Joined bare, an
     # AND NOT reference took the term into its negation, and the comparison set

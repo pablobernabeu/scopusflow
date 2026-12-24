@@ -104,3 +104,26 @@ test_that("print methods return their input invisibly", {
     expect_invisible(print(x))
   }
 })
+
+test_that("a zero-width character between two spaces does not stop a line in colour", {
+  # cli stops with an internal error on a coloured line in which such a character
+  # stands as a word of its own, as in a query pasted from a web page.
+  local_scopus_test_env()
+  withr::local_options(cli.num_colors = 256L)
+  httr2::local_mocked_responses(function(req) mock_search_results(mock_entries(1L), total = 1L))
+  query <- "graphene \u200b supercapacitor"
+  lines <- character()
+  noted <- function(expr) {
+    withCallingHandlers(expr, message = function(m) {
+      lines <<- c(lines, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    })
+  }
+  recs <- noted(scopus_fetch_plan(scopus_plan(query), verbose = TRUE))
+  noted(scopus_compare_topics("graphene", query, years = 2020, verbose = TRUE))
+  expect_length(grep("supercapacitor", lines, fixed = TRUE), 2L)
+  expect_output(print(recs), "query: .*supercapacitor")
+  # Any other query keeps its colour.
+  expect_identical(scopus_echo_colours("graphene supercapacitor"), 256L)
+  expect_identical(scopus_echo_colours(query), 1L)
+})

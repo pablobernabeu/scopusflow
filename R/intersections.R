@@ -88,13 +88,13 @@ scopus_intersections <- function(concepts,
                                  verbose = FALSE) {
   view <- scopus_match_arg(view, c("STANDARD", "COMPLETE"))
   if (!is.character(concepts) || length(concepts) == 0L || anyNA(concepts) ||
-      !all(nzchar(trimws(concepts)))) {
+      !all(nzchar(scopus_trim(concepts)))) {
     scopus_abort_bad_input(
       "`concepts` must be a non-empty character vector of non-empty terms or queries."
     )
   }
   labels <- names(concepts)
-  if (is.null(labels) || anyNA(labels) || !all(nzchar(trimws(labels)))) {
+  if (is.null(labels) || anyNA(labels) || !all(nzchar(scopus_trim(labels)))) {
     scopus_abort_bad_input(
       "`concepts` must be fully named: the names are display labels, the values terms or queries."
     )
@@ -134,9 +134,9 @@ scopus_intersections <- function(concepts,
   }
   if (!is.null(abbrev)) {
     if (!is.character(abbrev) || length(abbrev) == 0L || anyNA(abbrev) ||
-        !all(nzchar(trimws(abbrev))) ||
+        !all(nzchar(scopus_trim(abbrev))) ||
         is.null(names(abbrev)) || anyNA(names(abbrev)) ||
-        !all(nzchar(trimws(names(abbrev))))) {
+        !all(nzchar(scopus_trim(names(abbrev))))) {
       scopus_abort_bad_input(
         "`abbrev` must be a named character vector of short labels, keyed by concept label."
       )
@@ -245,6 +245,6 @@ print.scopus_intersections <- function(x, ...) {
 # The test is the one the offline query checks use, so a concept written as
 # the web interface writes it, TITLE-ABS-KEY ( x ), also passes through.
 scopus_wrap_concept <- function(term, field) {
-  term <- trimws(term)
+  term <- scopus_trim(term)
   if (scopus_opens_with_tag(term)) term else scopus_wrap_field(term, field)
 }

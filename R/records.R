@@ -9,8 +9,9 @@
 #'   `httr2::resp_body_json(resp)[["search-results"]]`), a bare list of entry
 #'   objects or an existing `scopus_records` object, which is returned
 #'   unchanged. Any other data frame raises a `scopus_error_bad_input` error,
-#'   and [read_scopus_records()] reads a saved record table back. For `is_scopus_records()`, any object to test. For the
-#'   coercion methods, a `scopus_records` object.
+#'   and [read_scopus_records()] reads a saved record table back. For
+#'   `is_scopus_records()`, any object to test. For the coercion methods, a
+#'   `scopus_records` object.
 #' @param query Optional character scalar recording the query that produced the
 #'   entries, kept in the `query` column for provenance.
 #' @param view Optional character scalar naming the Search API view the entries

@@ -215,7 +215,7 @@ app_code_mirror <- function(query,
   # topic-comparison block reflecting the chosen terms and toggles. The span is
   # the one the app compares over, so with the partition off the block still
   # appears, over `compare_years`.
-  terms <- if (is.null(compare_terms)) character() else trimws(compare_terms)
+  terms <- if (is.null(compare_terms)) character() else scopus_trim(compare_terms)
   terms <- terms[nzchar(terms)]
   cmp_years_code <- app_years_code(compare_years) %||% years_code
   if (length(terms) > 0L && !is.null(cmp_years_code)) {
@@ -473,9 +473,9 @@ app_fetch_failure_message <- function(err) {
 # scopus_compare_topics() does, so the demo object is indistinguishable in shape
 # from a real one.
 app_demo_comparison <- function(reference, terms, years) {
-  reference <- trimws(reference %||% "")
+  reference <- scopus_trim(reference %||% "")
   if (!nzchar(reference)) reference <- "reference topic"
-  terms <- trimws(terms)
+  terms <- scopus_trim(terms)
   terms <- terms[nzchar(terms)]
   if (length(terms) == 0L) terms <- "comparison term"
   years <- sort(unique(as.integer(years)))
@@ -503,8 +503,9 @@ app_demo_comparison <- function(reference, terms, years) {
   ord <- order(
     out$query_type != "reference",
     -out$average_comparison_percentage,
-    out$abridged_query,
-    out$year
+    enc2utf8(out$abridged_query),
+    out$year,
+    method = "radix"
   )
   out <- out[ord, ]
   rownames(out) <- NULL

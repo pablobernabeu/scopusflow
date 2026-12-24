@@ -156,7 +156,7 @@ print.scopus_plan <- function(x, ...) {
 # first error found is raised, and a warning is issued only for a query that
 # raises none.
 scopus_check_query <- function(query, field = NULL, call = rlang::caller_env()) {
-  if (!is.character(query) || length(query) != 1L || is.na(query) || !nzchar(trimws(query))) {
+  if (!is.character(query) || length(query) != 1L || is.na(query) || !nzchar(scopus_trim(query))) {
     scopus_abort_bad_input(
       "`query` must be a single, non-empty character string.",
       call = call
@@ -199,7 +199,7 @@ scopus_check_field <- function(field, call = rlang::caller_env()) {
       call = call
     )
   }
-  field <- toupper(trimws(field))
+  field <- toupper(scopus_trim(field))
   if (!grepl("^[A-Z-]+$", field)) {
     scopus_abort_bad_input(
       "`field` must contain only letters and hyphens (e.g. \"TITLE-ABS-KEY\").",

@@ -208,7 +208,10 @@ scopus_fetch_plan <- function(plan,
     }
 
     if (verbose) {
-      cli::cli_inform("Cell {i}/{nrow(plan)}: fetching {.val {cell$query}} ({cell$date}).")
+      rlang::with_options(
+        cli::cli_inform("Cell {i}/{nrow(plan)}: fetching {.val {cell$query}} ({cell$date})."),
+        cli.num_colors = scopus_echo_colours(cell$query)
+      )
     }
     date <- if (is.na(cell$date)) NULL else cell$date
     recs <- scopus_fetch_core(
@@ -313,9 +316,9 @@ scopus_cell_cache_name <- function(cell) {
 # later resume can tell whether they still answer the question being asked.
 # `complete` records whether the cell ran to its own end rather than stopping at
 # `max_results`, whether or not it holds as many records as the API reported,
-# which the resume compares for itself (see scopus_warn_shortfall()): a cap that never bit leaves the checkpoint
-# usable however large a later request, while one that did truncate must be
-# refetched when more is asked for. `records_schema` records how the records
+# which the resume compares for itself (see scopus_warn_shortfall()). A cap that
+# never bit leaves the checkpoint usable however large a later request, while one
+# that did truncate must be refetched when more is asked for. `records_schema` records how the records
 # were built (see scopus_records_schema()). `paging` records the mode, since an
 # offset-paged cell stops at the API's ceiling where a cursor-paged one does
 # not. The mode is also why `complete` may stand on an offset cell cut short

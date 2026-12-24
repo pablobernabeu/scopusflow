@@ -22,14 +22,8 @@
 app_fetch_worker <- function(query, years, field, view, partition,
                              max_results, cache_dir, api_key,
                              inst_token = NULL, settings = list()) {
-  # cli stops with an internal error on a coloured line in which a zero-width
-  # character stands as a word of its own, as it can in a query pasted from a
-  # web page. The progress lines echo the query, so such a harvest runs without
-  # colour. The query is sent, and shown in the script, as it is.
-  words <- strsplit(query, "[ \n]+")[[1L]]
-  colours <- if (any(cli::ansi_nchar(words[nzchar(words)], "width") == 0L)) 1L else 256L
-  options(cli.num_colors = colours, cli.default_num_colors = colours,
-          crayon.enabled = colours > 1L, warn = 1L)
+  options(cli.num_colors = 256L, cli.default_num_colors = 256L, crayon.enabled = TRUE,
+          warn = 1L)
   options(settings)
   short <- character()
   keep <- function(w) short <<- c(short, conditionMessage(w))
@@ -250,7 +244,7 @@ app_server <- function(input, output, session) {
 
   # The key lives only in the session, passed to the worker as an argument.
   api_key <- shiny::reactive({
-    k <- trimws(input$api_key %||% "")
+    k <- scopus_trim(input$api_key %||% "")
     if (nzchar(k)) k else NULL
   })
 
@@ -293,7 +287,7 @@ app_server <- function(input, output, session) {
   # the CSV download and the reproducible script. Duplicates are dropped so a
   # repeated term does not spend a redundant count request or double a legend.
   cmp_terms_value <- shiny::reactive({
-    raw <- trimws(strsplit(input$cmp_terms %||% "", ",", fixed = TRUE)[[1]])
+    raw <- scopus_trim(strsplit(input$cmp_terms %||% "", ",", fixed = TRUE)[[1]])
     unique(raw[nzchar(raw)])
   })
 
@@ -760,17 +754,11 @@ app_server <- function(input, output, session) {
         withCallingHandlers(
           # Catch every failure, typed scopus_error or otherwise, so a network
           # or internal error becomes a notification and never a red screen.
-          # The messages go to the progress bar, which shows no colour, and a
-          # coloured one stops the comparison where a zero-width character
-          # stands as a word of its own (see app_fetch_worker()).
           tryCatch(
-            rlang::with_options(
-              scopus_compare_topics(query_value(), terms, years = yrs,
-                                    field = nzchar_or_null(input$field),
-                                    view = input$view, api_key = api_key(),
-                                    verbose = TRUE),
-              cli.num_colors = 1L
-            ),
+            scopus_compare_topics(query_value(), terms, years = yrs,
+                                  field = nzchar_or_null(input$field),
+                                  view = input$view, api_key = api_key(),
+                                  verbose = TRUE),
             error = function(e) e
           ),
           message = function(m) {

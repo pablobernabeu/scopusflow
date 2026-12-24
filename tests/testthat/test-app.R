@@ -387,6 +387,23 @@ test_that("app_demo_comparison mirrors a real comparison object", {
   expect_s3_class(plot_scopus_comparison(cmp), "ggplot")
 })
 
+test_that("app_demo_comparison trims its terms and sorts them as scopus_compare_topics does", {
+  loc <- case_blind_collation()
+  skip_if(is.null(loc), "no case-blind collation is available")
+  withr::local_collate(loc)
+  cmp <- app_demo_comparison("graphene\u00a0", c("carbon\u00a0", "Zinc"), 2020)
+  expect_identical(unique(cmp$abridged_query), c("graphene", "Zinc", "carbon"))
+  # A tie follows the topic in byte order.
+  local_mocked_bindings(scopus_comparison_block = function(query, query_type, abridged, years,
+                                                          n, ref_n) {
+    data.frame(query = query, query_type = query_type, abridged_query = abridged, year = years,
+               n = 1, reference_n = 1, comparison_percentage = 100,
+               average_comparison_percentage = 100)
+  })
+  cmp <- app_demo_comparison("graphene", c("carbon", "Zinc"), 2020)
+  expect_identical(cmp$abridged_query, c("graphene", "Zinc", "carbon"))
+})
+
 test_that("app_demo_comparison joins its queries as scopus_compare_topics does", {
   cmp <- app_demo_comparison("a OR b", "c d", 2019:2020)
   expect_identical(
@@ -640,11 +657,14 @@ test_that("a zero-width character in the query does not stop a harvest", {
     expect_match(app_code_mirror(query), app_quote(query), fixed = TRUE)
   }
   expect_identical(app_parse_cell_progress(lines), list(done = 1L, total = 1L))
-  expect_false(any(grepl("\033", lines, fixed = TRUE)))
+  # The line that echoes the query goes without colour.
+  echoed <- grep("supercapacitor", lines, fixed = TRUE, value = TRUE)
+  expect_length(echoed, 5L)
+  expect_false(any(grepl("\033", echoed, fixed = TRUE)))
   # Inside a word, as Persian writes one, it leaves the terminal its colour.
   lines <- character()
   harvest("\u0645\u06cc\u200c\u062e\u0648\u0627\u0646\u0645")
-  expect_true(any(grepl("\033", lines, fixed = TRUE)))
+  expect_match(lines[1L], "\033[34m", fixed = TRUE)
 })
 
 test_that("the harvest's worker prints each warning as it is raised", {

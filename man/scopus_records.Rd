@@ -28,8 +28,9 @@ is_scopus_records(x)
 \code{httr2::resp_body_json(resp)[["search-results"]]}), a bare list of entry
 objects or an existing \code{scopus_records} object, which is returned
 unchanged. Any other data frame raises a \code{scopus_error_bad_input} error,
-and \code{\link[=read_scopus_records]{read_scopus_records()}} reads a saved record table back. For \code{is_scopus_records()}, any object to test. For the
-coercion methods, a \code{scopus_records} object.}
+and \code{\link[=read_scopus_records]{read_scopus_records()}} reads a saved record table back. For
+\code{is_scopus_records()}, any object to test. For the coercion methods, a
+\code{scopus_records} object.}
 
 \item{...}{Ignored, for S3 compatibility.}
 
