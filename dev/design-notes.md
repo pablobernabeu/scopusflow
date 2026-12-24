@@ -243,13 +243,18 @@ semicolon-separated string, where keeping its first element would lose the
 rest. The cover date can arrive as a list of one object holding the date under
 `$`, a shape pybliometrics reads by name, so `scopus_cover_date()` takes the
 first date there, as pybliometrics does. None of the other fields the records
-read is known to be sent as an array. `dc:creator` in particular is one name, the first author, under either view, and the author
-list exists only under `COMPLETE` (see *Authors: the first author or the author
-list* below).
+read is known to be sent as an array. `dc:creator` in particular is one name, the
+first author, under either view, and the author list exists only under
+`COMPLETE` (see *Authors: the first author or the author list* below).
 The empty-result sentinel is recognised only when an entry carries an `error` field
 *and* no identifier, so a real record with a per-entry error annotation is not
 dropped. Totals are carried as doubles, since broad queries can report billions of
 matches that would overflow a 32-bit integer to `NA` and suppress the cap warning.
+A reply that holds records and no total keeps its records, and the total is `NA`.
+The Python twin cannot do the same. pybliometrics reads an absent total as 0 and
+drops the records, and its public methods do not tell the two apart, so that twin
+reports a search that matched nothing. Its documentation says so. Both twins are
+held to this by `tests/testthat/fixtures/search-replies.json`.
 The cap warning itself is conditioned on `max_results` as well as the total, so a
 caller who asked for fewer records than the ceiling and received exactly that is
 not told their retrieval was truncated. Every request carries a transfer timeout,

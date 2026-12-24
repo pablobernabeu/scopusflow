@@ -1,5 +1,5 @@
 {
-  "about": "Shared byte for byte by the R and Python suites of scopusflow. Each case is one search-results object as the Scopus Search API can send it for a search that one page answers, with the records both twins return from it and the total they report, null where the reply gives none. Nothing in it came from Scopus, and its DOIs sit on the reserved 10.5555 prefix, which never resolves. pybliometrics reads the cover date both as text and in a list, and Elsevier's JSON can send a one-item array as the item itself.",
+  "about": "Shared byte for byte by the R and Python suites of scopusflow. Each case is one search-results object as the Scopus Search API can send it for a search that one page answers, with the records both twins return from it and the total they report. The total is null where the reply gives none. The R twin then returns the records with an unknown total, and pybliometrics reads the reply as a search that matched nothing, so the Python twin returns no records and a total of 0. Nothing in it came from Scopus, and its DOIs sit on the reserved 10.5555 prefix, which never resolves. pybliometrics reads the cover date both as text and in a list, and Elsevier's JSON can send a one-item array as the item itself.",
   "cases": [
     {
       "name": "entries in a list",
