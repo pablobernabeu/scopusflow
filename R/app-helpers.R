@@ -355,6 +355,62 @@ app_cap_note <- function(records) {
   )
 }
 
+# What the app says of the cells that hold fewer records than the API reported
+# for them, or NULL when there are none. A cell whose total the API left out
+# cannot be judged, so it counts as whole. A cell stopped by the record cap is
+# short by request, and app_cap_note() covers it. The counts come from the
+# records, so a cell resumed from its checkpoint, which raises no warning, is
+# included.
+app_short_cells_text <- function(records) {
+  cells <- if (is.null(records)) NULL else attr(records, "cell_totals")
+  if (is.null(cells)) {
+    return(NULL)
+  }
+  n <- cells$n_records
+  reported <- cells$reported_total
+  cap <- attr(records, "max_results") %||% NA_real_
+  short <- !is.na(n) & !is.na(reported) & n < reported &
+    !scopus_report_capped(cells, cap)
+  if (!any(short)) {
+    return(NULL)
+  }
+  one <- sum(short) == 1L
+  sprintf(
+    "%s of %s %s fewer records than the Scopus API reports for %s (%s of %s).",
+    scopus_report_count(sum(short)), scopus_report_cells_text(nrow(cells)),
+    if (one) "holds" else "hold", if (one) "it" else "them",
+    scopus_report_count(sum(n[short])), scopus_report_count(sum(reported[short]))
+  )
+}
+
+# The note that stays in the Retrieval card while records known to be short of
+# the search are on screen, or NULL when none is needed. The Python twin shows
+# the same note above its record table.
+app_incomplete_note <- function(records) {
+  short <- app_short_cells_text(records)
+  if (is.null(short)) {
+    return(NULL)
+  }
+  paste("The harvest may be incomplete.", short, "The figure by year counts the",
+        "records retrieved, not publications per year.")
+}
+
+# The notification shown when a harvest ends, with its type. `warned` holds the
+# completeness warnings the harvest raised, and the notice names the first. A
+# harvest resumed from checkpoints raises none for the cells it loads, so their
+# totals are read as well. Mirrors the Python app's app_fetch_notice().
+app_fetch_notice <- function(records, warned = character()) {
+  retrieved <- sprintf("Retrieved %s records", scopus_report_count(nrow(records)))
+  reasons <- c(warned, app_short_cells_text(records))
+  if (length(reasons) == 0L) {
+    return(list(text = paste0(retrieved, "."), type = "message"))
+  }
+  list(
+    text = sprintf("%s, but the harvest may be incomplete. %s", retrieved, reasons[[1L]]),
+    type = "warning"
+  )
+}
+
 # The count requests a topic comparison makes. scopus_compare_topics() counts
 # the reference in every year as well as each term, so `n_terms` terms over
 # `n_years` years cost (n_terms + 1) * n_years requests.

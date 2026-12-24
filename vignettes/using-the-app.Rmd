@@ -107,6 +107,14 @@ streaming a line as each year-cell starts, and a progress bar counts the cells
 already finished. Cancel ends the background process at once and abandons the
 cell being fetched.
 
+The Live terminal also shows each warning as the harvest raises it. A cell can
+come back with fewer records than the API reports for it, as one that matches
+more than 5000 records does. The notice at the end then says that the harvest
+may be incomplete and why, and a note in the Retrieval panel says how many cells
+are short for as long as the records are on screen. Partitioning a broad search
+by year, or running the script with `cursor = TRUE` in its `scopus_fetch_plan()`
+call, retrieves more of it.
+
 Internally, the app builds a `scopus_plan()` from your choices and hands it to
 `scopus_fetch_plan()` with a cache directory and resume turned on. Each cell is
 checkpointed as it completes, and a checkpoint is written to a temporary file

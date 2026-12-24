@@ -451,6 +451,120 @@ test_that("the app notes a harvest whose cap stopped a cell", {
   expect_null(app_cap_note(NULL))
 })
 
+# A two-cell harvest whose first cell holds `held` of the `reported` matches.
+app_short_records <- function(held = c(5000L, 12L), reported = c(6000, 12)) {
+  recs <- example_records[1:30, ]
+  attr(recs, "plan") <- scopus_plan("graphene", years = 2019:2020, partition = "year")
+  attr(recs, "cell_totals") <- tibble::tibble(
+    cell = 1:2, date = c("2019", "2020"), n_records = held, reported_total = reported
+  )
+  recs
+}
+
+test_that("a harvest short of the API's totals is announced and noted as such", {
+  shortfall <- paste("1 of 2 cells holds fewer records than the Scopus API",
+                     "reports for it (5,000 of 6,000).")
+  expect_identical(
+    app_incomplete_note(app_short_records()),
+    paste("The harvest may be incomplete.", shortfall, "The figure by year counts",
+          "the records retrieved, not publications per year.")
+  )
+  # The first of the harvest's own warnings is the reason the notice gives. A
+  # harvest resumed from checkpoints raises none, and its totals still tell.
+  expect_identical(
+    app_fetch_notice(app_short_records(), c("First reason.", "Second reason.")),
+    list(text = "Retrieved 30 records, but the harvest may be incomplete. First reason.",
+         type = "warning")
+  )
+  expect_identical(
+    app_fetch_notice(app_short_records()),
+    list(text = paste("Retrieved 30 records, but the harvest may be incomplete.", shortfall),
+         type = "warning")
+  )
+  both <- app_short_records(held = c(5000L, 5000L), reported = c(6000, 7000))
+  expect_match(app_incomplete_note(both), paste(
+    "2 of 2 cells hold fewer records than the Scopus API reports for them",
+    "(10,000 of 13,000)."), fixed = TRUE)
+})
+
+test_that("a whole harvest, a capped one and an unknown total are not called incomplete", {
+  whole <- list(text = "Retrieved 30 records.", type = "message")
+  for (recs in list(
+    app_short_records(held = c(15L, 15L), reported = c(15, 15)),
+    # The API gave no total for the first cell, which cannot be judged.
+    app_short_records(held = c(15L, 15L), reported = c(NA, 15)),
+    # The first cell stopped at the cap, which app_cap_note() reports.
+    app_capped_records(),
+    # The bundled corpus records no totals at all.
+    example_records[1:30, ]
+  )) {
+    expect_null(app_incomplete_note(recs))
+    expect_identical(app_fetch_notice(recs), whole)
+  }
+  expect_null(app_incomplete_note(NULL))
+  # A cap above the offset ceiling did not stop the cell that the ceiling did.
+  recs <- app_short_records()
+  attr(recs, "max_results") <- 5500L
+  expect_match(app_incomplete_note(recs), "1 of 2 cells holds fewer", fixed = TRUE)
+})
+
+test_that("the harvest's worker returns its completeness warnings and no others", {
+  local_scopus_test_env()
+  # The worker sets these for a process of its own.
+  withr::local_options(cli.num_colors = 1L, cli.default_num_colors = 1L,
+                       crayon.enabled = FALSE, warn = 0L,
+                       scopusflow.hard_cap = 200L)
+  harvest <- function(query, cache_dir = NULL) {
+    suppressMessages(app_fetch_worker(
+      query, years = 2020:2021, field = NULL, view = "STANDARD", partition = "year",
+      max_results = Inf, cache_dir = cache_dir, api_key = "test-key"
+    ))
+  }
+  httr2::local_mocked_responses(mock_corpus(250))
+  short <- suppressWarnings(harvest("graphene"))
+  expect_named(short, c("records", "warnings"))
+  expect_s3_class(short$records, "scopus_records")
+  # Two cells, each stopped at the ceiling and each short of its total.
+  expect_length(short$warnings, 4L)
+  expect_match(short$warnings[1], "This query matches 250 records", fixed = TRUE)
+  expect_match(short$warnings[2], "the harvest may be incomplete", fixed = TRUE)
+  # The warnings travel beside the records, never on them, so an export of the
+  # records carries none.
+  expect_false("warnings" %in% names(attributes(short$records)))
+
+  # A checkpoint that cannot be read back costs a request and no record.
+  cache <- withr::local_tempdir()
+  writeLines("not an rds file", file.path(cache, "cell-001-2020.rds"))
+  httr2::local_mocked_responses(mock_corpus(20))
+  expect_warning(whole <- harvest("graphene", cache_dir = cache),
+                 class = "scopus_warning_cache_unreadable")
+  expect_identical(nrow(whole$records), 40L)
+  expect_identical(whole$warnings, character())
+  expect_identical(app_fetch_notice(whole$records, whole$warnings),
+                   list(text = "Retrieved 40 records.", type = "message"))
+})
+
+test_that("the harvest's worker prints each warning as it is raised", {
+  skip_if_not_installed("callr")
+  skip_on_cran()
+  # Base R holds warnings back to the end of a script, and prints only their
+  # number once there are more than ten, so a plan with six short cells lost
+  # their text from the live terminal. The worker runs here in a process of its
+  # own, with a stand-in for the package it calls.
+  log <- withr::local_tempfile()
+  callr::r(
+    function(worker) {
+      many <- function(...) for (i in 1:12) warning("cell ", i, " is short", call. = FALSE)
+      environment(worker) <- list2env(list(`::` = function(pkg, name) many))
+      worker("graphene", 2020, NULL, "STANDARD", "year", Inf, NULL, "test-key")
+    },
+    args = list(worker = app_fetch_worker), stderr = log
+  )
+  lines <- readLines(log)
+  expect_true(any(grepl("cell 1 is short", lines, fixed = TRUE)))
+  expect_true(any(grepl("cell 12 is short", lines, fixed = TRUE)))
+})
+
 test_that("the authors tab says when a STANDARD harvest names first authors only", {
   standard <- complete <- example_records
   attr(standard, "view") <- "STANDARD"
@@ -717,6 +831,42 @@ test_that("the Retrieval card shows the cap note after a capped harvest", {
     session$flushReact()
     expect_false(grepl("stopped", output$cap_note$html %||% "", fixed = TRUE))
   })
+})
+
+test_that("a short harvest ends in a warning, with a note that stays", {
+  skip_if_not_installed("shiny")
+  shown <- list()
+  testthat::local_mocked_bindings(
+    showNotification = function(ui, ..., duration = 5, type = "default") {
+      shown[[length(shown) + 1L]] <<- list(text = ui, type = type, duration = duration)
+    },
+    .package = "shiny"
+  )
+  # A worker that has just finished.
+  finished <- function(value) list(is_alive = function() FALSE, get_result = function() value)
+  shiny::testServer(app_server, {
+    app_test_inputs(session, query = "graphene")
+    rv$proc <- finished(list(records = app_short_records(), warnings = "Cell 1 is short."))
+    session$flushReact()
+    expect_identical(rv$status, "done")
+    expect_match(output$incomplete_note$html, "1 of 2 cells holds fewer", fixed = TRUE)
+    rv$proc <- finished(list(records = app_capped_records(), warnings = character()))
+    session$flushReact()
+    expect_null(output$incomplete_note)
+    # The demo worker returns its records alone.
+    rv$proc <- finished(example_records)
+    session$flushReact()
+    expect_identical(nrow(rv$records), nrow(example_records))
+    expect_null(output$incomplete_note)
+  })
+  expect_length(shown, 3L)
+  expect_identical(shown[[1]], list(
+    text = "Retrieved 30 records, but the harvest may be incomplete. Cell 1 is short.",
+    type = "warning", duration = NULL
+  ))
+  expect_identical(shown[[2]]$text, "Retrieved 30 records.")
+  expect_identical(shown[[3]], list(text = "Retrieved 138 records.", type = "message",
+                                    duration = 5))
 })
 
 test_that("Search record downloads the replayed record for demo records", {

@@ -8,16 +8,33 @@
 # self-contained: it references scopusflow with `::` so the child loads the
 # installed package, forces cli colour, and runs the harvest verbosely so the
 # parent can tail its progress.
+#
+# The value is a list of the records and of the warnings that say they fall
+# short of what the search matched, the harvest's completeness conditions. The
+# other warnings, about a checkpoint or the query's syntax, leave no records
+# missing, so they go to the log alone. `warn = 1` prints each warning as it is
+# raised, where base R holds them back to the end and gives only their number
+# once there are more than ten.
 app_fetch_worker <- function(query, years, field, view, partition,
                              max_results, cache_dir, api_key) {
-  options(cli.num_colors = 256L, cli.default_num_colors = 256L, crayon.enabled = TRUE)
-  plan <- scopusflow::scopus_plan(
-    query, years = years, field = field, view = view, partition = partition
+  options(cli.num_colors = 256L, cli.default_num_colors = 256L, crayon.enabled = TRUE,
+          warn = 1L)
+  short <- character()
+  keep <- function(w) short <<- c(short, conditionMessage(w))
+  records <- withCallingHandlers(
+    {
+      plan <- scopusflow::scopus_plan(
+        query, years = years, field = field, view = view, partition = partition
+      )
+      scopusflow::scopus_fetch_plan(
+        plan, max_results = max_results, cache_dir = cache_dir,
+        resume = TRUE, api_key = api_key, verbose = TRUE
+      )
+    },
+    scopus_warning_capped = keep,
+    scopus_warning_shortfall = keep
   )
-  scopusflow::scopus_fetch_plan(
-    plan, max_results = max_results, cache_dir = cache_dir,
-    resume = TRUE, api_key = api_key, verbose = TRUE
-  )
+  list(records = records, warnings = short)
 }
 
 # The demo worker simulates a harvest in a fresh background session: it streams
@@ -118,6 +135,7 @@ app_ui <- function() {
         shiny::uiOutput("size_note"),
         shiny::uiOutput("progress_ui"),
         shiny::uiOutput("cap_note"),
+        shiny::uiOutput("incomplete_note"),
         bslib::accordion(
           open = FALSE,
           bslib::accordion_panel(
@@ -478,10 +496,18 @@ app_server <- function(input, output, session) {
         shiny::showNotification(app_fetch_failure_message(res),
                                 type = "error", duration = NULL)
       } else {
-        rv$records <- res
+        # The demo worker returns its records alone, since a replay has no
+        # total to fall short of.
+        if (is.data.frame(res)) res <- list(records = res, warnings = character())
+        rv$records <- res$records
         rv$status <- "done"
-        shiny::showNotification(sprintf("Retrieved %s records.",
-                                        format(nrow(res), big.mark = ",")), type = "message")
+        notice <- app_fetch_notice(res$records, res$warnings)
+        # A notice of missing records stays until it is closed, as an error's
+        # does.
+        shiny::showNotification(
+          notice$text, type = notice$type,
+          duration = if (identical(notice$type, "warning")) NULL else 5
+        )
       }
     }
   })
@@ -543,6 +569,12 @@ app_server <- function(input, output, session) {
   # screen, where a notification would vanish before the By year tab is read.
   output$cap_note <- shiny::renderUI({
     note <- app_cap_note(records_r())
+    if (is.null(note)) NULL else shiny::div(class = "alert alert-warning py-2", note)
+  })
+
+  # Beside the cap note, for the cells that fell short for any other reason.
+  output$incomplete_note <- shiny::renderUI({
+    note <- app_incomplete_note(records_r())
     if (is.null(note)) NULL else shiny::div(class = "alert alert-warning py-2", note)
   })
 

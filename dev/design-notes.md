@@ -601,6 +601,16 @@ reproducible-code, progress-parsing and ANSI-to-HTML helpers are factored into
 `app-helpers.R` so they are unit-tested offline. The reactive layer around them
 is not.
 
+The worker returns its records in a list, beside the messages of the two
+conditions that say records are missing, `scopus_warning_capped` and
+`scopus_warning_shortfall`. The app announces a harvest that raised one as
+possibly incomplete. The messages are not an attribute of the records, which
+would carry them into the exported RDS file. A checkpoint warning reaches the
+live terminal alone, since the refetched cell is whole. The lasting note in the
+Retrieval card reads each cell's own totals, so it also covers cells resumed
+from checkpoints, which warn about nothing. A cell whose total the API left out
+is not judged. The Python app follows the same rule with the same wording.
+
 On the key: it is held only in the session, never written by app code to the
 log, the generated script or the cache path. The terminal panel HTML-escapes its
 content in both the coloured and plain branches, so a query echoed into the log
