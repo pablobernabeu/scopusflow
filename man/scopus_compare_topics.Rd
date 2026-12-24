@@ -50,7 +50,8 @@ year, as a double, so that very large counts are exact), \code{reference_n}
 (\code{100 * n / reference_n}, or \code{NA} when \code{reference_n} is 0) and
 \code{average_comparison_percentage} (the same ratio computed on period totals,
 over the years where both counts are available). Comparison rows are sorted
-by descending average percentage.
+by descending average percentage, with ties broken by \code{abridged_query} in
+byte order.
 }
 \description{
 Compares how often a set of comparison topics co-occur with a reference

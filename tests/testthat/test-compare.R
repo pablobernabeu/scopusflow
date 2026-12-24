@@ -88,6 +88,19 @@ test_that("comparison rows are ordered by descending average", {
   expect_equal(unique(comp$abridged_query), c("t1", "t2"))
 })
 
+test_that("topics with equal shares come in byte order, in every locale", {
+  loc <- case_blind_collation()
+  skip_if(is.null(loc), "no case-blind collation is available")
+  local_scopus_test_env()
+  withr::local_collate(loc)
+  httr2::local_mocked_responses(function(req) mock_search_results(list(), total = 10L))
+  cmp <- scopus_compare_topics("graphene", c("carbon", "\u00e9tain", "Zinc"), years = 2020)
+  expect_identical(cmp$abridged_query, c("graphene", "Zinc", "carbon", "\u00e9tain"))
+  skip_if_not_installed("ggplot2")
+  p <- plot_scopus_comparison(cmp, pub_count_in_legend = FALSE)
+  expect_identical(levels(p$data$label), c("Zinc", "carbon", "\u00e9tain"))
+})
+
 test_that("the reference baseline is included at 100%", {
   local_scopus_test_env()
   httr2::local_mocked_responses(compare_mock())

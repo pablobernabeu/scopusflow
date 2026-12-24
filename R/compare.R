@@ -32,7 +32,8 @@
 #'   (`100 * n / reference_n`, or `NA` when `reference_n` is 0) and
 #'   `average_comparison_percentage` (the same ratio computed on period totals,
 #'   over the years where both counts are available). Comparison rows are sorted
-#'   by descending average percentage.
+#'   by descending average percentage, with ties broken by `abridged_query` in
+#'   byte order.
 #' @section API access:
 #' This performs one count request per year for the reference topic and one per
 #' term per year, `(length(comparison_terms) + 1) * length(years)` requests in
@@ -144,11 +145,14 @@ scopus_compare_topics <- function(reference_query,
   rownames(out) <- NULL
 
   # Sort comparison terms by descending average percentage; reference first.
+  # Ties follow the topic in byte order (method = "radix"), so the rows come in
+  # one order in every locale and in the Python twin.
   ord <- order(
     out$query_type != "reference",
     -out$average_comparison_percentage,
-    out$abridged_query,
-    out$year
+    enc2utf8(out$abridged_query),
+    out$year,
+    method = "radix"
   )
   out <- out[ord, ]
   rownames(out) <- NULL

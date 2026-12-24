@@ -92,7 +92,10 @@ plot_scopus_comparison <- function(x, pub_count_in_legend = TRUE,
       "The comparison has no finite percentages to plot."
     )
   }
-  df <- df[order(df$abridged_query, df$year), , drop = FALSE]
+  # In byte order, as scopus_compare_topics() breaks ties, so that the colours
+  # and the legend do not depend on the locale.
+  topic <- enc2utf8(df$abridged_query)
+  df <- df[order(topic, df$year, method = "radix"), , drop = FALSE]
 
   topics <- unique(df$abridged_query)
   if (!is.null(highlight)) {
@@ -114,7 +117,8 @@ plot_scopus_comparison <- function(x, pub_count_in_legend = TRUE,
   } else {
     df$abridged_query
   }
-  ord <- order(-df$average_comparison_percentage, df$abridged_query)
+  ord <- order(-df$average_comparison_percentage, enc2utf8(df$abridged_query),
+               method = "radix")
   df$label <- factor(df$label, levels = unique(df$label[ord]))
 
   # Wilson interval on the yearly share, when the counts are available.
