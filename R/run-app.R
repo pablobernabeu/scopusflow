@@ -948,10 +948,11 @@ nzchar_or_null <- function(x) {
 #' paste a key into the app's key field to query 'Scopus' for real. The app uses
 #' only that key, held in the session, and does not read `SCOPUS_API_KEY` or the
 #' `scopusflow.api_key` option, while the script it writes finds the key as
-#' [scopus_has_key()] describes. The app runs on your own machine. Your API key
-#' goes only to Elsevier's API, with each request, and the requests come from
-#' your own network, which is what the 'Scopus' API expects. It needs the
-#' suggested packages \pkg{shiny}, \pkg{bslib} and \pkg{callr}, and
+#' [scopus_has_key()] describes. An institutional token, for which the app has
+#' no field, is found as described there. The app runs on your own machine.
+#' Your API key goes only to Elsevier's API, with each request, and the requests
+#' come from your own network, which is what the 'Scopus' API expects. It needs
+#' the suggested packages \pkg{shiny}, \pkg{bslib} and \pkg{callr}, and
 #' \pkg{ggplot2} for the plots and \pkg{fansi} for coloured terminal output.
 #'
 #' @param host The address to listen on. Defaults to `"127.0.0.1"`, so the app is
