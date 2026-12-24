@@ -111,6 +111,29 @@ test_that("page_size is bounded by the view's API limit", {
   expect_equal(scopus_plan("x", view = "COMPLETE", page_size = 25)$page_size[1], 25L)
 })
 
+test_that("an infinite or very large year or page size gives the typed error", {
+  # as.integer() turned each into NA before the range was checked, and the
+  # check then died on 'missing value where TRUE/FALSE needed'.
+  local_scopus_test_env()
+  httr2::local_mocked_responses(function(req) stop("no request expected"))
+  range <- "plausible publication range"
+  expect_no_warning({
+    for (years in list(c(2015, Inf), -Inf, 1e10)) {
+      expect_error(scopus_plan("x", years = years), range, class = "scopus_error_bad_input")
+      expect_error(scopus_count("x", years = years), range, class = "scopus_error_bad_input")
+      expect_error(scopus_trend("x", years = years), range, class = "scopus_error_bad_input")
+    }
+    for (size in list(Inf, 1e10)) {
+      expect_error(scopus_plan("x", page_size = size), "between 1 and 200",
+                   class = "scopus_error_bad_input")
+      expect_error(scopus_fetch("x", page_size = size), "between 1 and 200",
+                   class = "scopus_error_bad_input")
+    }
+  })
+  expect_identical(scopus_plan("x", years = 2015, partition = "year")$year, 2015L)
+  expect_identical(scopus_plan("x", page_size = 50)$page_size, 50L)
+})
+
 test_that("a query the API cannot run as written is refused before any request", {
   local_scopus_test_env()
   sent <- 0L

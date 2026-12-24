@@ -226,14 +226,16 @@ scopus_check_years <- function(years, call = rlang::caller_env()) {
   if (length(years) == 0L) {
     return(NULL)
   }
-  years <- as.integer(years)
-  if (any(years < 1700L) || any(years > 2200L)) {
+  # Compared before it is converted: as.integer() turns Inf, or a number past
+  # the 32-bit range, into NA, and the comparison would then die on an untyped
+  # error.
+  if (any(years < 1700) || any(years > 2200)) {
     scopus_abort_bad_input(
       "`years` must lie within a plausible publication range (1700-2200).",
       call = call
     )
   }
-  years
+  as.integer(years)
 }
 
 # The Scopus Search API page-size ceiling, which depends on the view:
@@ -259,9 +261,9 @@ scopus_check_page_size <- function(page_size, view = "STANDARD",
       call = call
     )
   }
-  page_size <- as.integer(page_size)
   max_size <- scopus_view_max(view)
-  if (page_size < 1L || page_size > max_size) {
+  # Compared before it is converted, as in scopus_check_years().
+  if (page_size < 1 || page_size > max_size) {
     scopus_abort_bad_input(
       sprintf(
         "`page_size` must be between 1 and %d for the %s view (the 'Scopus' Search API page limit).",
@@ -270,7 +272,7 @@ scopus_check_page_size <- function(page_size, view = "STANDARD",
       call = call
     )
   }
-  page_size
+  as.integer(page_size)
 }
 
 # Wrap a query in a field tag, e.g. TITLE-ABS-KEY(language learning). The
