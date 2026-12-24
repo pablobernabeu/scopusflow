@@ -167,3 +167,72 @@ test_that("as_bibliometrix maps to tag columns", {
   expect_identical(recs$authors[1], "Zhang F.")
   expect_equal(m$AU[1], "ZHANG F")
 })
+
+test_that("a CSV without any record column is refused, with the columns it has", {
+  # Taken for a record set, such a file would read as nothing but missing values.
+  path <- withr::local_tempfile(fileext = ".csv")
+  foreign <- data.frame(Authors = "Li X.", Title = "Invented", Year = 2020, DOI = "10.5555/a")
+  utils::write.csv(foreign, path, row.names = FALSE)
+  expect_error(
+    read_scopus_records(path), class = "scopus_error_bad_input", fixed = TRUE,
+    regexp = paste("The file must have record columns such as `scopus_id`, `doi` or `title`.",
+                   "Found 'Authors', 'Title', 'Year', 'DOI'.")
+  )
+  # A semicolon-separated file, as spreadsheet software saves in many locales,
+  # whose rows need not even hold the same number of commas.
+  writeLines(c("doi;title;year", rep("10.1/a;A, b;2020", 6L)), path)
+  expect_error(
+    read_scopus_records(path), class = "scopus_error_bad_input", fixed = TRUE,
+    regexp = "Found 'doi;title;year'. Its fields must be separated by commas."
+  )
+  # Only the first ten names are listed, and an empty file has none.
+  writeLines(paste0("c", 1:14, collapse = ","), path)
+  expect_error(read_scopus_records(path), regexp = "'c9', 'c10' and 4 more.", fixed = TRUE)
+  file.create(path)
+  expect_error(read_scopus_records(path), class = "scopus_error_bad_input",
+               regexp = "Found no columns.", fixed = TRUE)
+})
+
+test_that("a CSV with some of the record columns still reads, with or without rows", {
+  path <- withr::local_tempfile(fileext = ".csv")
+  writeLines(c("\ufeffdoi,Journal", "10.1/a,J"), path, useBytes = TRUE)
+  back <- read_scopus_records(path)
+  expect_identical(back$doi, "10.1/a")
+  expect_identical(back$title, NA_character_)
+  expect_identical(back$Journal, "J")
+  writeLines("doi,Journal", path)
+  back <- read_scopus_records(path)
+  expect_identical(nrow(back), 0L)
+  expect_named(back, c(scopusflow:::scopus_records_columns(), "Journal"))
+})
+
+test_that("a column the user added comes back from CSV", {
+  recs <- example_records[1:3, ]
+  recs$include <- c("yes", "no", NA)
+  recs[["note 1"]] <- c("007", "None", "a \"b\",\nc")
+  recs$score <- c(1.5, NA, 3)
+  recs$rater <- c(2L, 1L, 2L)
+  recs$kept <- c(TRUE, FALSE, NA)
+  recs$code <- c("T", "F", "T")
+  path <- withr::local_tempfile(fileext = ".csv")
+  write_scopus_records(recs, path)
+  back <- read_scopus_records(path)
+  expect_identical(names(back), names(recs))
+  expect_identical(as.data.frame(back)[11:16], as.data.frame(recs)[11:16])
+  # A second trip changes nothing.
+  write_scopus_records(back, path)
+  expect_identical(read_scopus_records(path), back)
+  # The row numbers another tool wrote have no name of their own.
+  utils::write.csv(as.data.frame(recs), path)
+  expect_identical(read_scopus_records(path)$X, 1:3)
+})
+
+test_that("only an empty field and NA read as missing, as in the Python twin", {
+  # The Python suite asserts the same values on a byte-identical file.
+  fx <- read_scopus_records(test_path("fixtures", "added-columns.csv"))
+  expect_identical(fx$title, c("None", "null", "nan", "N/A"))
+  expect_identical(fx$doi, c("10.1000/fixture.a", "10.1000/fixture.b", "10.1000/fixture.c", NA))
+  expect_identical(fx$year, c(2020L, 2021L, NA, NA))
+  expect_identical(fx$include, c("yes", "no", NA, NA))
+  expect_identical(fx[["note 1"]], c("007", "1.0", "N/A", "NaN, twice"))
+})
