@@ -127,9 +127,9 @@ including the app's short result card, where a gap fixed as a fraction of the
 data range at build time overlapped. The same method wraps a label wider than
 the margin. Beyond what fits in a short panel, or beyond eight topics, the
 function still falls back to the legend, whose columns are set to fit a figure 5
-inches wide, because ggplot2 does not wrap a legend to the page. This needs only `grid`,
-which ships with R and is already attached by ggplot2, so it adds no external
-dependency. The dependencies ggrepel, directlabels and scales were considered
+inches wide, because ggplot2 does not wrap a legend to the page. This needs only
+`grid`, which ships with R and is already attached by ggplot2, so it adds no
+external dependency. The dependencies ggrepel, directlabels and scales were considered
 for labelling and formatting and rejected, since the same results, including
 this device-aware de-collision, are reachable within ggplot2 and base grid, and
 the package keeps its imports small. ggrepel would also make the figure depend

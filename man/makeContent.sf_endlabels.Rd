@@ -18,9 +18,9 @@ whenever the label grob is drawn, when the panel viewport (and so the rendered
 text size) is finally known. A label wider than the room between its line's
 end and the edge of the plot is wrapped, and the labels are spread by at least
 their own heights, so converging topics do not overlap in any panel tall
-enough to stack them all. In a shorter panel, the lowest labels are held at its floor and can
-overlap. The panel coordinates are \verb{[0, 1]} (npc), so the measured text
-height, the spread and the overflow shift are all in those units. Not called
-directly.
+enough to stack them all. In a shorter panel, the lowest labels are held at
+its floor and can overlap. The panel coordinates are \verb{[0, 1]} (npc), so the
+measured text height, the spread and the overflow shift are all in those
+units. Not called directly.
 }
 \keyword{internal}

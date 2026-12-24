@@ -532,10 +532,10 @@ sf_geom_end_labels <- function(mapping = NULL, data = NULL, nudge = 0,
 #' text size) is finally known. A label wider than the room between its line's
 #' end and the edge of the plot is wrapped, and the labels are spread by at least
 #' their own heights, so converging topics do not overlap in any panel tall
-#' enough to stack them all. In a shorter panel, the lowest labels are held at its floor and can
-#' overlap. The panel coordinates are `[0, 1]` (npc), so the measured text
-#' height, the spread and the overflow shift are all in those units. Not called
-#' directly.
+#' enough to stack them all. In a shorter panel, the lowest labels are held at
+#' its floor and can overlap. The panel coordinates are `[0, 1]` (npc), so the
+#' measured text height, the spread and the overflow shift are all in those
+#' units. Not called directly.
 #' @param x The `sf_endlabels` gTree built by `sf_geom_end_labels()`.
 #' @return The gTree with its text children set.
 #' @keywords internal
