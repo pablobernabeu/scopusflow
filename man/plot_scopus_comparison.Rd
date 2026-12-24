@@ -58,7 +58,8 @@ This needs the suggested package \pkg{ggplot2} and raises an error that
 says so when it is absent. The chart shows the comparison topics alone, since
 the reference is the 100\% denominator against which they are measured. A year
 for which the reference has no records carries no defined share and is
-omitted, which is noted in the caption.
+omitted, as is a year for which either count is missing. The caption notes
+each case.
 
 The shaded band is a Wilson score interval computed from the comparison count
 and the reference count for each year. 'Scopus' returns exact counts rather

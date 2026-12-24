@@ -273,3 +273,72 @@ test_that("many topics fall back to a legend instead of direct labels", {
   expect_false(any(vapply(p$layers,
     function(l) inherits(l$geom, "GeomEndLabels"), logical(1))))
 })
+
+# A comparison frame from a named list of yearly counts per topic.
+frame_of <- function(counts, years, reference_n) {
+  cmp <- do.call(rbind, lapply(names(counts), function(topic) {
+    scopus_comparison_block("q", "comparison", topic, years, counts[[topic]],
+                            reference_n)
+  }))
+  class(cmp) <- c("scopus_comparison", class(cmp))
+  cmp
+}
+
+layer_of <- function(p, geom) {
+  which(vapply(p$layers, function(l) inherits(l$geom, geom), logical(1)))
+}
+
+test_that("a single-year comparison names its topics and draws the band", {
+  skip_if_not_installed("ggplot2")
+  cmp <- frame_of(list(film = 135, anode = 60), 2020L, 400)
+  p <- plot_scopus_comparison(cmp)
+  b <- ggplot2::ggplot_build(p)
+  # The labels start inside the panel, so they are on the page.
+  span <- b$layout$panel_params[[1]]$x.range
+  ends <- layer_of(p, "GeomEndLabels")
+  expect_identical(as.character(b$data[[ends]]$label),
+                   c("anode (n = 60)", "film (n = 135)"))
+  expect_true(all(b$data[[ends]]$x + p$layers[[ends]]$geom_params$nudge < span[2]))
+  # A ribbon over one year has no width, so the band is a bar.
+  expect_length(layer_of(p, "GeomLinerange"), 1L)
+  expect_length(layer_of(p, "GeomRibbon"), 0L)
+
+  # The topics in grey are drawn as lines, which one year does not have.
+  p <- plot_scopus_comparison(cmp, highlight = "film")
+  b <- ggplot2::ggplot_build(p)
+  points <- do.call(rbind, lapply(layer_of(p, "GeomPoint"), function(i) {
+    b$data[[i]][c("y", "colour")]
+  }))
+  expect_identical(points$colour[order(points$y)], c("grey75", "#BB5566"))
+})
+
+test_that("each topic is named at its own last point", {
+  skip_if_not_installed("ggplot2")
+  cmp <- frame_of(list(alpha = c(20, 22, 25, 30), beta = c(40, 45, 50, NA)),
+                  2017:2020, rep(200, 4))
+  p <- plot_scopus_comparison(cmp)
+  ends <- ggplot2::ggplot_build(p)$data[[layer_of(p, "GeomEndLabels")]]
+  expect_identical(as.character(ends$label), c("alpha (n = 97)", "beta (n = 135)"))
+  expect_equal(ends$x, c(2020, 2019))
+  p <- plot_scopus_comparison(cmp, highlight = "beta")
+  ends <- ggplot2::ggplot_build(p)$data[[layer_of(p, "GeomEndLabels")]]
+  expect_identical(as.character(ends$label), "beta (n = 135)")
+})
+
+test_that("the caption tells a missing count from an empty reference set", {
+  skip_if_not_installed("ggplot2")
+  lines_of <- function(cmp) {
+    strsplit(plot_scopus_comparison(cmp)$labels$caption, "\n", fixed = TRUE)[[1L]][-(1:2)]
+  }
+  # The topic's own count is missing, and the reference has 200 records.
+  cmp <- frame_of(list(alpha = c(20, 22, 25), beta = c(40, 45, NA)), 2018:2020,
+                  rep(200, 3))
+  expect_identical(lines_of(cmp), "1 year-topic value omitted because a count is missing.")
+  # The reference has no records in 2017 and no count in 2020.
+  cmp <- frame_of(list(alpha = c(20, 0, 25, 30, 31), beta = c(40, NA, 50, NA, 50)),
+                  2016:2020, c(200, 0, 200, 200, NA))
+  expect_identical(lines_of(cmp),
+                   c("2 year-topic values omitted for want of reference records.",
+                     "3 year-topic values omitted because a count is missing."))
+  expect_length(lines_of(frame_of(list(a = 1:2), 2019:2020, c(5, 5))), 0L)
+})

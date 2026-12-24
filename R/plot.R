@@ -30,7 +30,8 @@
 #' says so when it is absent. The chart shows the comparison topics alone, since
 #' the reference is the 100% denominator against which they are measured. A year
 #' for which the reference has no records carries no defined share and is
-#' omitted, which is noted in the caption.
+#' omitted, as is a year for which either count is missing. The caption notes
+#' each case.
 #'
 #' The shaded band is a Wilson score interval computed from the comparison count
 #' and the reference count for each year. 'Scopus' returns exact counts rather
@@ -74,7 +75,12 @@ plot_scopus_comparison <- function(x, pub_count_in_legend = TRUE,
 
   ref_lab <- unique(x$abridged_query[x$query_type == "reference"])
 
-  n_missing <- sum(is.na(df$comparison_percentage))
+  # A year whose reference has no records has no share to draw, whatever the
+  # topic's own count. Any other share is missing for want of a count.
+  no_share <- is.na(df$comparison_percentage)
+  ref_n <- if ("reference_n" %in% names(df)) df$reference_n else rep(0, nrow(df))
+  n_uncounted <- sum(no_share & (is.na(df$n) | is.na(ref_n)) & !ref_n %in% 0)
+  n_no_ref <- sum(no_share) - n_uncounted
   df <- df[!is.na(df$comparison_percentage), , drop = FALSE]
   if (nrow(df) == 0L) {
     scopus_abort_bad_input(
@@ -123,7 +129,10 @@ plot_scopus_comparison <- function(x, pub_count_in_legend = TRUE,
   } else {
     yrs
   }
-  ends <- df[df$year == max(yrs), , drop = FALSE]
+  one_year <- length(yrs) == 1L
+  # Each topic's own last point, since a topic can end before the others do. The
+  # rows are in year order within each topic.
+  ends <- df[!duplicated(df$abridged_query, fromLast = TRUE), , drop = FALSE]
   accent <- "#BB5566"
   grey <- "grey75"
 
@@ -144,14 +153,26 @@ plot_scopus_comparison <- function(x, pub_count_in_legend = TRUE,
   # foot of this function) carries the mapping instead.
   if (legend_inside && is.null(highlight)) direct <- FALSE
 
+  # The labels start just beyond the points. A single year has no span to scale
+  # the gap by, so it takes the width of one year.
+  nudge <- if (one_year) 0.02 else diff(range(yrs)) * 0.012 + 0.05
+
   p <- ggplot2::ggplot(
     df,
     ggplot2::aes(x = .data$year, y = .data$comparison_percentage,
                  group = .data$label)
   )
 
+  # A single year has no line, and a ribbon over it has no width, so its band is
+  # drawn as a bar behind the point.
   if (is.null(highlight)) {
-    if (show_band) {
+    if (show_band && one_year) {
+      p <- p + ggplot2::geom_linerange(
+        ggplot2::aes(ymin = .data$ci_lower, ymax = .data$ci_upper,
+                     colour = .data$label),
+        alpha = 0.18, linewidth = 4, show.legend = FALSE
+      )
+    } else if (show_band) {
       p <- p +
         ggplot2::geom_ribbon(
           ggplot2::aes(ymin = .data$ci_lower, ymax = .data$ci_upper,
@@ -161,8 +182,11 @@ plot_scopus_comparison <- function(x, pub_count_in_legend = TRUE,
         ggplot2::scale_fill_viridis_d(option = "viridis", begin = 0.05,
                                       end = 0.85, guide = "none")
     }
+    if (!one_year) {
+      p <- p +
+        ggplot2::geom_line(ggplot2::aes(colour = .data$label), linewidth = 1)
+    }
     p <- p +
-      ggplot2::geom_line(ggplot2::aes(colour = .data$label), linewidth = 1) +
       ggplot2::geom_point(ggplot2::aes(colour = .data$label), size = 1.8,
                           stroke = 0) +
       ggplot2::scale_colour_viridis_d(option = "viridis", begin = 0.05,
@@ -174,7 +198,6 @@ plot_scopus_comparison <- function(x, pub_count_in_legend = TRUE,
       # height (sf_geom_end_labels), so it holds at any figure size tall enough
       # to stack the labels. The labels carry no leader lines: colour (the same
       # viridis scale as the lines) and order link each label to its line.
-      nudge <- diff(range(yrs)) * 0.012 + 0.05
       p <- p + sf_geom_end_labels(
         ggplot2::aes(x = .data$year, y = .data$comparison_percentage,
                      label = .data$label, colour = .data$label),
@@ -184,25 +207,38 @@ plot_scopus_comparison <- function(x, pub_count_in_legend = TRUE,
   } else {
     df$is_hi <- df$abridged_query == highlight
     ends$is_hi <- ends$abridged_query == highlight
-    if (show_band) {
+    if (show_band && one_year) {
+      p <- p + ggplot2::geom_linerange(
+        data = df[df$is_hi, , drop = FALSE],
+        ggplot2::aes(ymin = .data$ci_lower, ymax = .data$ci_upper),
+        colour = accent, alpha = 0.16, linewidth = 4
+      )
+    } else if (show_band) {
       p <- p + ggplot2::geom_ribbon(
         data = df[df$is_hi, , drop = FALSE],
         ggplot2::aes(ymin = .data$ci_lower, ymax = .data$ci_upper),
         fill = accent, alpha = 0.16, colour = NA
       )
     }
+    p <- p + if (one_year) {
+      ggplot2::geom_point(data = df[!df$is_hi, , drop = FALSE], colour = grey,
+                          size = 1.8, stroke = 0)
+    } else {
+      list(
+        ggplot2::geom_line(data = df[!df$is_hi, , drop = FALSE], colour = grey,
+                           linewidth = 0.7),
+        ggplot2::geom_line(data = df[df$is_hi, , drop = FALSE], colour = accent,
+                           linewidth = 1.3)
+      )
+    }
     p <- p +
-      ggplot2::geom_line(data = df[!df$is_hi, , drop = FALSE], colour = grey,
-                         linewidth = 0.7) +
-      ggplot2::geom_line(data = df[df$is_hi, , drop = FALSE], colour = accent,
-                         linewidth = 1.3) +
       ggplot2::geom_point(data = df[df$is_hi, , drop = FALSE], colour = accent,
                           size = 2.2, stroke = 0) +
       sf_geom_end_labels(
         ggplot2::aes(x = .data$year, y = .data$comparison_percentage,
                      label = .data$label),
         data = ends[ends$is_hi, , drop = FALSE], colour = accent,
-        nudge = diff(range(yrs)) * 0.012 + 0.05, ymax = ymax_pad
+        nudge = nudge, ymax = ymax_pad
       )
   }
 
@@ -221,10 +257,16 @@ plot_scopus_comparison <- function(x, pub_count_in_legend = TRUE,
   if (show_band) {
     caption <- paste0(caption, "\nShaded band: illustrative Wilson stability range (not a confidence interval), wider where the reference set is small.")
   }
-  if (n_missing > 0L) {
+  if (n_no_ref > 0L) {
     caption <- paste0(
       caption, sprintf("\n%d year-topic value%s omitted for want of reference records.",
-                       n_missing, if (n_missing == 1L) "" else "s")
+                       n_no_ref, if (n_no_ref == 1L) "" else "s")
+    )
+  }
+  if (n_uncounted > 0L) {
+    caption <- paste0(
+      caption, sprintf("\n%d year-topic value%s omitted because a count is missing.",
+                       n_uncounted, if (n_uncounted == 1L) "" else "s")
     )
   }
 
@@ -237,6 +279,7 @@ plot_scopus_comparison <- function(x, pub_count_in_legend = TRUE,
   p <- p +
     ggplot2::scale_x_continuous(
       breaks = brk, minor_breaks = NULL,
+      limits = if (one_year) yrs + c(-0.5, 0.5) else NULL,
       expand = ggplot2::expansion(mult = c(0.01, if (labelled) 0.03 else 0.02))
     ) +
     ggplot2::scale_y_continuous(
