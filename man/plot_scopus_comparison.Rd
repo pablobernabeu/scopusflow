@@ -61,6 +61,11 @@ for which the reference has no records carries no defined share and is
 omitted, as is a year for which either count is missing. The caption notes
 each case.
 
+Up to eight topics are labelled directly, and a label too wide for the margin
+is wrapped. More topics, or several long names, are listed in a legend, whose
+columns are set to fit a figure at least 5 inches wide. Its rows take height
+from the panel, so a comparison of many topics needs a taller figure.
+
 The shaded band is a Wilson score interval computed from the comparison count
 and the reference count for each year. 'Scopus' returns exact counts rather
 than a sample, so the band is not a confidence interval in the inferential

@@ -342,3 +342,94 @@ test_that("the caption tells a missing count from an empty reference set", {
                      "3 year-topic values omitted because a count is missing."))
   expect_length(lines_of(frame_of(list(a = 1:2), 2019:2020, c(5, 5))), 0L)
 })
+
+# Where each end-label's text ends on the page, in inches from its left edge.
+rendered_label_ends <- function(p, height, width) {
+  f <- tempfile(fileext = ".pdf")
+  grDevices::pdf(f, width = width, height = height)
+  on.exit({grDevices::dev.off(); unlink(f)}, add = TRUE)
+  grid::grid.newpage(); print(p); grid::grid.force()
+  txt <- grid::grid.get("sf_endlabels_text", grep = TRUE, global = TRUE)
+  nms <- grid::grid.ls(viewports = TRUE, grobs = FALSE, print = FALSE)$name
+  grid::seekViewport(grep("^panel", nms, value = TRUE)[1])
+  left <- grid::current.transform()[3, 1] +
+    grid::convertX(txt$x, "in", valueOnly = TRUE)
+  wide <- vapply(txt$label, function(s) {
+    grid::convertWidth(grid::grobWidth(grid::textGrob(s, gp = txt$gp)), "in",
+                       valueOnly = TRUE)
+  }, numeric(1))
+  grid::upViewport(0)
+  list(label = txt$label, right = unname(left + wide))
+}
+
+# The width of a figure's legend, in inches.
+legend_width <- function(p) {
+  f <- tempfile(fileext = ".pdf")
+  grDevices::pdf(f, width = 7, height = 7)
+  on.exit({grDevices::dev.off(); unlink(f)}, add = TRUE)
+  g <- ggplot2::ggplotGrob(p)
+  boxes <- g$grobs[grepl("guide-box", g$layout$name, fixed = TRUE)]
+  wide <- vapply(boxes, function(b) {
+    if (inherits(b, "zeroGrob")) return(0)
+    grid::convertWidth(sum(b$widths), "in", valueOnly = TRUE)
+  }, numeric(1))
+  max(wide)
+}
+
+ten_topics <- c("lithium-ion", "sodium-ion", "solid-state electrolytes",
+                "silicon anodes", "lithium-sulfur", "redox flow",
+                "supercapacitors", "thermoelectrics", "photocatalysis",
+                "fuel cells")
+
+frame_of_topics <- function(topics) {
+  frame_of(stats::setNames(lapply(seq_along(topics), function(i) (0:3 + 5) * i), topics),
+           2017:2020, rep(1000, 4))
+}
+
+test_that("a label wraps at its spaces and keeps its count in one piece", {
+  long <- "\"virtual reality\" OR \"augmented reality\" (n = 1,462)"
+  expect_identical(scopus_wrap_label(long, 80), long)
+  expect_identical(scopus_wrap_label(long, 42),
+                   "\"virtual reality\" OR \"augmented reality\"\n(n = 1,462)")
+  # A word wider than a whole line is cut to fit.
+  expect_identical(scopus_wrap_label("abcdefghijk l (n = 5)", 8),
+                   "abcdefgh\nijk\nl\n(n = 5)")
+})
+
+test_that("a direct label too wide for the margin is wrapped, never cut", {
+  skip_if_not_installed("ggplot2")
+  skip_if_not_installed("grid")
+  long <- "\"virtual reality\" OR \"augmented reality\""
+  cmp <- frame_of_topics(c("gamification", long))
+  for (p in list(plot_scopus_comparison(cmp),
+                 plot_scopus_comparison(cmp, highlight = long))) {
+    m <- rendered_label_ends(p, 4.5, 7)
+    expect_true(any(grepl("\n", m$label, fixed = TRUE)))
+    expect_true(all(m$right <= 7))
+  }
+  # A label that fits stays on one line.
+  m <- rendered_label_ends(plot_scopus_comparison(frame_of_topics(ten_topics[1:8])), 4.5, 7)
+  expect_false(any(grepl("\n", m$label, fixed = TRUE)))
+  # Two wrapped labels keep a whole label's height between them.
+  p <- plot_scopus_comparison(frame_of_topics(paste(ten_topics[1:5], "in energy storage and conversion")))
+  m <- rendered_label_gaps(p, 4.6)
+  expect_gte(min(diff(m$y)), 2 * m$line)
+})
+
+test_that("a legend of many topics fits the page", {
+  skip_if_not_installed("ggplot2")
+  expect_lte(legend_width(plot_scopus_comparison(frame_of_topics(ten_topics))), 5)
+  long <- paste(ten_topics, "in energy storage and conversion")
+  expect_lte(legend_width(plot_scopus_comparison(frame_of_topics(long))), 5)
+  # Eight names that would take two lines each are listed in the legend too.
+  p <- plot_scopus_comparison(frame_of_topics(long[1:8]))
+  expect_length(layer_of(p, "GeomEndLabels"), 0L)
+  expect_lte(legend_width(p), 5)
+  # A name longer than a whole row is wrapped in the legend.
+  longer <- paste(long, "and in the recovery of heat from industrial processes")
+  expect_lte(legend_width(plot_scopus_comparison(frame_of_topics(longer))), 5)
+  expect_lte(
+    legend_width(plot_scopus_comparison(frame_of_topics(longer), legend_inside = TRUE)),
+    5
+  )
+})
