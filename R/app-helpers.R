@@ -174,7 +174,9 @@ app_code_mirror <- function(query,
 
   # Everything is saved before anything is plotted. autoplot() needs ggplot2,
   # which scopusflow only suggests, so a script that plotted first stopped on a
-  # machine without it before saving the records it had paid for.
+  # machine without it before saving the records it had paid for. The plotting
+  # functions also refuse a harvest or a comparison with nothing to draw, so
+  # each plot is guarded on both counts, and the script runs to its end.
   lines <- c(
     header,
     "",
@@ -202,9 +204,11 @@ app_code_mirror <- function(query,
     "scopus_search_report(records, file = \"scopus-search-record.md\")",
     "",
     "# Inspect the most frequent values, and plot the records per year when",
-    "# ggplot2 is installed.",
+    "# ggplot2 is installed and the search matched something.",
     sprintf("scopus_top(records, by = %s)", app_quote(by)),
-    "if (requireNamespace(\"ggplot2\", quietly = TRUE)) ggplot2::autoplot(records)"
+    "if (requireNamespace(\"ggplot2\", quietly = TRUE) && any(!is.na(records$year))) {",
+    "  ggplot2::autoplot(records)",
+    "}"
   )
 
   # When comparison terms are set and a span is available, append a runnable
@@ -238,7 +242,14 @@ app_code_mirror <- function(query,
       "# of it (one count request per term per year, plus one per year for the",
       "# reference topic).",
       sprintf("cmp <- scopus_compare_topics(%s)", app_args(cmp_args)),
-      sprintf("plot_scopus_comparison(%s)", paste(plot_args, collapse = ", "))
+      "write.csv(cmp, \"scopus-comparison.csv\", row.names = FALSE)",
+      "",
+      "# Plot the shares when ggplot2 is installed and there are any. A search",
+      "# that matched nothing has none.",
+      "shares <- cmp$comparison_percentage[cmp$query_type == \"comparison\"]",
+      "if (requireNamespace(\"ggplot2\", quietly = TRUE) && any(!is.na(shares))) {",
+      sprintf("  plot_scopus_comparison(%s)", paste(plot_args, collapse = ", ")),
+      "}"
     )
   }
   paste(lines, collapse = "\n")

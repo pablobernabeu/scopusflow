@@ -51,16 +51,60 @@ test_that("the generated script saves its results before it plots", {
   # autoplot() needs ggplot2, which is only suggested, so a script that
   # plotted first stopped there on a machine without it, before saving the
   # records it had just paid for.
-  lines <- strsplit(app_code_mirror(query = "x", years = 2018:2020), "\n",
-                    fixed = TRUE)[[1]]
-  plot <- grep("autoplot(records)", lines, fixed = TRUE)
-  expect_length(plot, 1L)
-  expect_match(lines[plot], 'requireNamespace("ggplot2", quietly = TRUE)',
+  lines <- strsplit(app_code_mirror(query = "x", years = 2018:2020,
+                                    compare_terms = "y"), "\n", fixed = TRUE)[[1]]
+  plots <- which(lines %in% c("  ggplot2::autoplot(records)",
+                              "  plot_scopus_comparison(cmp)"))
+  expect_length(plots, 2L)
+  expect_match(lines[plots - 1L], 'if (requireNamespace("ggplot2", quietly = TRUE) &&',
                fixed = TRUE)
   saves <- grep("write_scopus_records|scopus_extract_dois|as_bibtex|scopus_search_report",
                 lines)
   expect_length(saves, 4L)
-  expect_true(all(saves < plot))
+  expect_true(all(saves < plots[1L]))
+  comparison <- grep("write.csv(cmp, ", lines, fixed = TRUE)
+  expect_length(comparison, 1L)
+  expect_true(comparison < plots[2L])
+})
+
+# Run a whole generated script in a folder of its own, with `...` standing in
+# for functions it calls, and return the names of the files it wrote.
+run_whole_script <- function(code, ...) {
+  dir <- withr::local_tempdir()
+  withr::local_dir(dir)
+  withr::local_envvar(R_USER_CACHE_DIR = file.path(dir, "cache"))
+  withr::local_pdf(file.path(dir, "plots.pdf"))
+  eval(parse(text = code), list2env(list(...), parent = globalenv()))
+  setdiff(list.files(dir), c("cache", "plots.pdf"))
+}
+
+test_that("the generated script runs to its end with nothing to plot or without ggplot2", {
+  local_scopus_test_env()
+  code <- app_code_mirror(query = "graphene", years = 2020:2021,
+                          compare_terms = "machine learning")
+  written <- c("scopus-comparison.csv", "scopus-dois.csv", "scopus-records.bib",
+               "scopus-records.rds", "scopus-search-record.md")
+
+  # Both plotting functions refuse a search that matched nothing, so the script
+  # stopped at the first plot and never reached the comparison.
+  httr2::local_mocked_responses(mock_corpus(0L))
+  suppressMessages(expect_no_error(files <- run_whole_script(code)))
+  expect_setequal(files, written)
+
+  # Without ggplot2, the script stopped at the comparison's plot, once its
+  # count requests had been spent, with the counts unsaved.
+  no_ggplot2 <- function(...) stop("there is no package called 'ggplot2'")
+  httr2::local_mocked_responses(mock_corpus(3L))
+  expect_no_error(files <- run_whole_script(
+    code, requireNamespace = function(...) FALSE, plot_scopus_comparison = no_ggplot2
+  ))
+  expect_setequal(files, written)
+
+  # With both, the plots are drawn.
+  skip_if_not_installed("ggplot2")
+  drawn <- 0L
+  run_whole_script(code, plot_scopus_comparison = function(...) drawn <<- drawn + 1L)
+  expect_identical(drawn, 1L)
 })
 
 # The directory a generated script passes to scopus_fetch_plan() as cache_dir,
