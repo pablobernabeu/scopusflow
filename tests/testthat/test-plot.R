@@ -451,3 +451,36 @@ test_that("the caption stays on the page beside a wide margin of labels", {
   expect_gte(left, 0)
   expect_lte(right, 7)
 })
+
+test_that("a long reference and long row names are wrapped", {
+  skip_if_not_installed("ggplot2")
+  long <- paste("\"virtual reality\" OR \"augmented reality\" OR \"mixed reality\"",
+                "OR \"extended reality\"")
+  cmp <- rbind(
+    scopus_comparison_block("q", "reference", long, 2018:2020, rep(100, 3), rep(100, 3)),
+    scopus_comparison_block("q", "comparison", "a", 2018:2020, 1:3, rep(100, 3))
+  )
+  class(cmp) <- c("scopus_comparison", class(cmp))
+  subtitle <- plot_scopus_comparison(cmp)$labels$subtitle
+  expect_true(all(nchar(strsplit(subtitle, "\n", fixed = TRUE)[[1L]]) <= 75))
+  expect_identical(gsub("\n", " ", subtitle, fixed = TRUE),
+                   sprintf("Each line: %% of '%s' records that also match the topic", long))
+
+  rows_of <- function(p) {
+    y <- ggplot2::ggplot_build(p)$layout$panel_params[[1]]$y
+    y$get_labels()
+  }
+  top <- structure(
+    tibble::new_tibble(list(value = c(long, "Carbon"), n = 2:1), nrow = 2L,
+                       class = "scopus_top"),
+    by = "source"
+  )
+  sets <- tibble::tibble(label = c("Carbon", long), query = "q", n = c(20, 500),
+                         type = "concept", size = 1L, members = "a")
+  class(sets) <- c("scopus_intersections", class(sets))
+  for (p in list(plot_scopus_top(top), plot_scopus_intersections(sets))) {
+    rows <- rows_of(p)
+    expect_identical(gsub("\n", " ", rows, fixed = TRUE), c("Carbon", long))
+    expect_true(all(nchar(unlist(strsplit(rows, "\n", fixed = TRUE))) <= 45))
+  }
+})

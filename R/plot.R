@@ -298,7 +298,10 @@ plot_scopus_comparison <- function(x, pub_count_in_legend = TRUE,
       x = NULL, y = "Share of reference records",
       title = "Topic share within a reference literature, over time",
       subtitle = if (length(ref_lab) == 1L) {
-        sprintf("Each line: %% of '%s' records that also match the topic", ref_lab)
+        # Wrapped, since a reference can be a long query.
+        scopus_wrap_label(
+          sprintf("Each line: %% of '%s' records that also match the topic", ref_lab), 75
+        )
       } else {
         NULL
       },
@@ -390,6 +393,13 @@ legend_chars <- 72L
 sf_legend_labels <- function(labels) {
   vapply(as.character(labels), scopus_wrap_label, character(1),
          room = legend_chars, USE.NAMES = FALSE)
+}
+
+# The names of the rows of a horizontal chart. Long ones are wrapped, so that
+# they leave room for the bars.
+scopus_row_labels <- function(labels) {
+  vapply(as.character(labels), scopus_wrap_label, character(1), room = 45L,
+         USE.NAMES = FALSE)
 }
 
 # The layout of a legend with many topics or long names, in as many columns as

@@ -124,8 +124,10 @@ its nudged label would cut across the neighbouring labels' text. Spreading
 against the rendered text height keeps labels legible in any figure tall enough
 to stack them,
 including the app's short result card, where a gap fixed as a fraction of the
-data range at build time overlapped. Beyond what fits one line per topic in a
-short panel the function still falls back to the legend. This needs only `grid`,
+data range at build time overlapped. The same method wraps a label wider than
+the margin. Beyond what fits in a short panel, or beyond eight topics, the
+function still falls back to the legend, whose columns are set to fit a figure 5
+inches wide, because ggplot2 does not wrap a legend to the page. This needs only `grid`,
 which ships with R and is already attached by ggplot2, so it adds no external
 dependency. The dependencies ggrepel, directlabels and scales were considered
 for labelling and formatting and rejected, since the same results, including

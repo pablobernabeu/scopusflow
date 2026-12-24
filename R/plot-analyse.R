@@ -142,6 +142,7 @@ plot_scopus_top <- function(x, ...) {
       breaks = scopus_whole_breaks,
       expand = ggplot2::expansion(mult = c(0, headroom))
     ) +
+    ggplot2::scale_y_discrete(labels = scopus_row_labels) +
     ggplot2::coord_cartesian(clip = "off") +
     ggplot2::labs(
       x = "Records", y = NULL,
