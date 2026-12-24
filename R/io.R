@@ -127,6 +127,7 @@ read_scopus_records <- function(path) {
   raw <- utils::read.csv(path, stringsAsFactors = FALSE, colClasses = "character",
                          na.strings = c("NA", ""), encoding = "UTF-8",
                          check.names = FALSE)
+  names(raw) <- scopus_strip_bom(names(raw))
   scopus_coerce_records(raw)
 }
 
@@ -138,8 +139,13 @@ scopus_csv_header <- function(path) {
   }
   header <- utils::read.csv(path, header = FALSE, nrows = 1L, colClasses = "character",
                             na.strings = character(), encoding = "UTF-8")
-  sub("^\ufeff", "", unlist(header, use.names = FALSE))
+  scopus_strip_bom(unlist(header, use.names = FALSE))
 }
+
+# Without the byte-order mark that spreadsheet software writes at the start of a
+# file. R drops it in a UTF-8 locale alone, and elsewhere it stays part of the
+# first name.
+scopus_strip_bom <- function(names) sub("^\ufeff", "", names)
 
 # Refuse a file that holds no column of a record set. One column is enough,
 # since a file written elsewhere may lack the rest.

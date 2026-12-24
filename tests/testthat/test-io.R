@@ -200,6 +200,9 @@ test_that("a CSV with some of the record columns still reads, with or without ro
   expect_identical(back$doi, "10.1/a")
   expect_identical(back$title, NA_character_)
   expect_identical(back$Journal, "J")
+  # R drops the byte-order mark itself in a UTF-8 locale alone.
+  withr::with_locale(c(LC_CTYPE = "C"), back <- read_scopus_records(path))
+  expect_identical(back$doi, "10.1/a")
   writeLines("doi,Journal", path)
   back <- read_scopus_records(path)
   expect_identical(nrow(back), 0L)

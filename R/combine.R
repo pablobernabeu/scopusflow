@@ -166,9 +166,10 @@ scopus_earlier_merges <- function(sets) {
 
 # How many records the searches behind a set retrieved: the sum of its cells'
 # counts or, for a merged set, which has none, the records supplied to its
-# merges. A set that has been filtered since holds fewer. NA where records had been taken out of a set before it was
-# merged, since nothing then says how many the searches retrieved. A set that
-# records no count is taken as it was retrieved.
+# merges. A set that has been filtered since holds fewer. NA where records had
+# been taken out of a set before it was merged, since nothing then says how many
+# the searches retrieved. A set that records no count is taken as it was
+# retrieved.
 scopus_records_retrieved <- function(records) {
   merge <- attr(records, "combined")
   if (isTRUE(merge$filtered)) {

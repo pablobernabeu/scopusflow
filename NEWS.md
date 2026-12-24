@@ -115,6 +115,9 @@
 * `scopus_compare_topics()` takes a reference from a named vector without a
   warning about row names, and a record set without its `query` column prints
   without one.
+* `read_scopus_records()` finds the first column of a `.csv` file saved with a
+  byte-order mark, as Excel saves one, in a session whose locale is not UTF-8,
+  where the column was read as missing.
 
 # scopusflow 0.5.0
 
