@@ -240,8 +240,10 @@ article gives the recipe meanwhile.
 Responses are parsed with `simplifyVector = FALSE`, so a field that arrives as
 an array is kept as a list. `scopus_field()` collapses an array of scalars to a
 semicolon-separated string, where keeping its first element would lose the
-rest. None of the fields the records read is sent that way. `dc:creator` in
-particular is one name, the first author, under either view, and the author
+rest. The cover date can arrive as a list of one object holding the date under
+`$`, a shape pybliometrics reads by name, so `scopus_cover_date()` takes the
+first date there, as pybliometrics does. None of the other fields the records
+read is known to be sent as an array. `dc:creator` in particular is one name, the first author, under either view, and the author
 list exists only under `COMPLETE` (see *Authors: the first author or the author
 list* below).
 The empty-result sentinel is recognised only when an entry carries an `error` field

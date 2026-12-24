@@ -150,6 +150,12 @@ scopus_warn_fetch_shortfall <- function(records, max_results) {
   )
 }
 
+# The entries of one page. A page without an `entry` element holds none, so it
+# ends the paging as an empty page does.
+scopus_page_entries <- function(page) {
+  scopus_entries(list(entry = page[["entry"]]))
+}
+
 # The offset ceiling: the API refuses start >= 5000. scopusflow.hard_cap, an
 # internal test hook not meant for users, lets the tests lower it to keep them
 # fast.
@@ -226,7 +232,7 @@ scopus_fetch_core <- function(wrapped, date, view, page_size, max_results,
   first <- fetch_page(0L, first_count)
   total <- scopus_total_results(first)
   quota <- attr(first, "quota")
-  pages <- list(scopus_entries(first))
+  pages <- list(scopus_page_entries(first))
   fetched <- length(pages[[1]])
 
   known_total <- !is.na(total)
@@ -253,7 +259,7 @@ scopus_fetch_core <- function(wrapped, date, view, page_size, max_results,
     count <- min(page_size, to_fetch - fetched)
     page <- fetch_page(start, count)
     quota <- attr(page, "quota")
-    entries <- scopus_entries(page)
+    entries <- scopus_page_entries(page)
     if (length(entries) == 0L) break
     pages[[length(pages) + 1L]] <- entries
     fetched <- fetched + length(entries)
@@ -338,7 +344,7 @@ scopus_fetch_cursor <- function(wrapped, date, view, page_size, max_results,
     )
     if (is.na(total)) total <- scopus_total_results(results)
     quota <- attr(results, "quota")
-    entries <- scopus_entries(results)
+    entries <- scopus_page_entries(results)
     if (length(entries) == 0L) break
     pages[[length(pages) + 1L]] <- entries
     fetched <- fetched + length(entries)

@@ -48,6 +48,56 @@ test_that("bad input is rejected", {
   expect_error(scopus_records(42), class = "scopus_error_bad_input")
 })
 
+test_that("a data frame is refused, not read as one record per column", {
+  table <- as.data.frame(example_records)
+  class(table) <- "data.frame"
+  expect_error(scopus_records(table), "read_scopus_records",
+               class = "scopus_error_bad_input")
+  expect_error(scopus_records(data.frame()), class = "scopus_error_bad_input")
+})
+
+test_that("each reply of the shared fixture gives the records both twins return", {
+  # A lone entry sent bare gave one blank row per field, a reply without its
+  # `entry` element one per header field, and a cover date in a list no date.
+  # The Python suite reads the same file.
+  local_scopus_test_env()
+  fx <- jsonlite::fromJSON(test_path("fixtures", "search-replies.json"),
+                           simplifyVector = FALSE)
+  for (case in fx$cases) {
+    httr2::local_mocked_responses(function(req) {
+      httr2::response(
+        200L, headers = list(`Content-Type` = "application/json"),
+        body = charToRaw(jsonlite::toJSON(list(`search-results` = case$reply),
+                                          auto_unbox = TRUE, null = "null"))
+      )
+    })
+    fetched <- expect_no_warning(scopus_fetch("x"))
+    parsed <- scopus_records(case$reply)
+    whole <- scopus_records(list(`search-results` = case$reply))
+    for (recs in list(fetched, parsed, whole)) {
+      expect_equal(nrow(recs), length(case$expected), info = case$name)
+      for (i in seq_along(case$expected)) {
+        for (col in names(case$expected[[i]])) {
+          want <- case$expected[[i]][[col]]
+          if (is.null(want)) want <- NA_integer_
+          expect_identical(recs[[col]][i], want, info = paste(case$name, col))
+        }
+      }
+    }
+  }
+})
+
+test_that("a list of entries is read whatever its names", {
+  one <- list(`prism:doi` = "10.1/a")
+  two <- list(`prism:doi` = "10.1/b")
+  expect_equal(scopus_records(list(one, two))$doi, c("10.1/a", "10.1/b"))
+  expect_equal(scopus_records(list(a = one, b = two))$doi, c("10.1/a", "10.1/b"))
+  # One entry on its own, whose fields are plain values, is one record, and so
+  # is one that carries the `link` field a results object has too.
+  expect_equal(scopus_records(one)$doi, "10.1/a")
+  expect_equal(scopus_records(c(one, list(link = list())))$doi, "10.1/a")
+})
+
 test_that("COMPLETE records list every author, as the Python twin does", {
   # dc:creator is the first author under either view, and the author list is
   # the `author` array, which only the COMPLETE view carries. The column was
@@ -129,7 +179,7 @@ test_that("R names every author at the edges where pybliometrics builds no list"
 })
 
 test_that("an array of scalars is collapsed, not cut to its first element", {
-  # None of the fields the records read is sent this way, but should one be,
+  # No field the records read is known to be sent this way, but should one be,
   # every value is kept.
   recs <- scopus_records(list(entry = list(
     list(`dc:title` = list("Part one", "part two"), `prism:doi` = "10.1/x")
