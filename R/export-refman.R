@@ -365,8 +365,8 @@ scopus_ris_entry <- function(row) {
 
 scopus_refman_write <- function(out, file) {
   if (!is.null(file)) {
-    if (!is.character(file) || length(file) != 1L || is.na(file)) {
-      scopus_abort_bad_input("`file` must be `NULL` or a single path.")
+    if (!is.character(file) || length(file) != 1L || is.na(file) || !nzchar(file)) {
+      scopus_abort_bad_input("`file` must be `NULL` or a single non-empty path.")
     }
     scopus_write_lines(out, file)
     return(invisible(out))
@@ -428,8 +428,8 @@ scopus_refman_write <- function(out, file) {
 #' EID as the accession number (`AN  - 2-s2.0-<scopus_id>`).
 #'
 #' @param x A [scopus_records] tibble.
-#' @param file Optional path to write to. With the default `NULL`, the
-#'   formatted string is returned. With a path, it is written there and
+#' @param file Optional non-empty path to write to. With the default `NULL`,
+#'   the formatted string is returned. With a path, it is written there and
 #'   returned invisibly.
 #'   Nothing is written unless a path is given.
 #' @return A length-one character string of the formatted records (returned

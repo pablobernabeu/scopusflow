@@ -12,8 +12,8 @@ as_ris(x, file = NULL)
 \arguments{
 \item{x}{A \link{scopus_records} tibble.}
 
-\item{file}{Optional path to write to. With the default \code{NULL}, the
-formatted string is returned. With a path, it is written there and
+\item{file}{Optional non-empty path to write to. With the default \code{NULL},
+the formatted string is returned. With a path, it is written there and
 returned invisibly.
 Nothing is written unless a path is given.}
 }

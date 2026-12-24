@@ -507,3 +507,10 @@ test_that("white space of any kind is folded and trimmed, as the Python twin doe
 test_that("a record with nothing to export still gives an entry BibTeX reads", {
   expect_identical(parse_bibtex(as_bibtex(records_of(doi = NA)))[[1]]$fields, character())
 })
+
+test_that("an empty `file` path is refused", {
+  for (export in list(as_bibtex, as_ris)) {
+    expect_error(export(example_records, file = ""), class = "scopus_error_bad_input",
+                 regexp = "`file` must be `NULL` or a single non-empty path.", fixed = TRUE)
+  }
+})
