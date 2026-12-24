@@ -610,6 +610,43 @@ test_that("the harvest's worker sends the token and keeps the settings it is giv
                               list(token = TRUE, timeout = 5)))
 })
 
+test_that("a zero-width character in the query does not stop a harvest", {
+  local_scopus_test_env()
+  withr::local_options(cli.num_colors = 256L, cli.default_num_colors = 256L,
+                       crayon.enabled = TRUE, warn = 0L)
+  sent <- character()
+  httr2::local_mocked_responses(function(req) {
+    sent <<- c(sent, httr2::url_parse(req$url)$query$query)
+    mock_search_results(mock_entries(1L), total = 1L)
+  })
+  lines <- character()
+  harvest <- function(query) {
+    withCallingHandlers(
+      app_fetch_worker(query, 2020, NULL, "STANDARD", "year", Inf, NULL, "test-key"),
+      message = function(m) {
+        lines <<- c(lines, conditionMessage(m))
+        invokeRestart("muffleMessage")
+      }
+    )$records
+  }
+  # A zero-width space, a byte order mark, a left-to-right mark, a word joiner
+  # and a combining accent, each a word of its own between two spaces, where
+  # cli cannot wrap a coloured line.
+  for (mark in c("\u200b", "\ufeff", "\u200e", "\u2060", "\u0301")) {
+    query <- paste("graphene", mark, "supercapacitor")
+    expect_identical(nrow(harvest(query)), 1L)
+    # The query goes to the API, and into the script, as it was typed.
+    expect_identical(enc2utf8(sent[length(sent)]), query)
+    expect_match(app_code_mirror(query), app_quote(query), fixed = TRUE)
+  }
+  expect_identical(app_parse_cell_progress(lines), list(done = 1L, total = 1L))
+  expect_false(any(grepl("\033", lines, fixed = TRUE)))
+  # Inside a word, as Persian writes one, it leaves the terminal its colour.
+  lines <- character()
+  harvest("\u0645\u06cc\u200c\u062e\u0648\u0627\u0646\u0645")
+  expect_true(any(grepl("\033", lines, fixed = TRUE)))
+})
+
 test_that("the harvest's worker prints each warning as it is raised", {
   skip_if_not_installed("callr")
   skip_on_cran()
@@ -1117,6 +1154,19 @@ test_that("the app sends the query it shows, trimmed", {
   # One count, then the reference and the term in each of the two years.
   expect_length(sent, 5L)
   expect_true(all(grepl("TITLE-ABS-KEY(graphene supercapacitor)", sent, fixed = TRUE)))
+})
+
+test_that("a zero-width character in a term does not stop a comparison", {
+  skip_if_not_installed("shiny")
+  # The progress messages echo each term, and a coloured one with a zero-width
+  # character as a word of its own ends in an internal error of cli's.
+  withr::local_options(cli.num_colors = 256L)
+  httr2::local_mocked_responses(function(req) mock_search_results(list(), total = 10L))
+  shiny::testServer(app_server, {
+    app_test_inputs(session, query = "graphene")
+    session$setInputs(cmp_terms = "machine \u200b learning", compare = 1)
+    expect_s3_class(rv$comparison, "scopus_comparison")
+  })
 })
 
 test_that("a harvest is started with the query trimmed", {
