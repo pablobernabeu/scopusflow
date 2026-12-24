@@ -65,13 +65,20 @@ test_that("each reply of the shared fixture gives the records both twins return"
                            simplifyVector = FALSE)
   for (case in fx$cases) {
     httr2::local_mocked_responses(function(req) {
+      # A search without a total is paged until a page is empty.
+      later <- !identical(httr2::url_parse(req$url)$query$start, "0")
+      reply <- if (later) list(entry = list()) else case$reply
       httr2::response(
         200L, headers = list(`Content-Type` = "application/json"),
-        body = charToRaw(jsonlite::toJSON(list(`search-results` = case$reply),
+        body = charToRaw(jsonlite::toJSON(list(`search-results` = reply),
                                           auto_unbox = TRUE, null = "null"))
       )
     })
     fetched <- expect_no_warning(scopus_fetch("x"))
+    # A reply without a total still gives its records, and counts as unknown.
+    total <- if (is.null(case$total)) NA_real_ else as.numeric(case$total)
+    expect_identical(attr(fetched, "total_results"), total, info = case$name)
+    expect_identical(as.numeric(scopus_count("x")), total, info = case$name)
     parsed <- scopus_records(case$reply)
     whole <- scopus_records(list(`search-results` = case$reply))
     for (recs in list(fetched, parsed, whole)) {
