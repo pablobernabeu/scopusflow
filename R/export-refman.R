@@ -92,9 +92,24 @@ scopus_bibtex_protect <- function(title) {
   paste(out, collapse = " ")
 }
 
+# One author as BibTeX reads it. BibTeX splits an author field at each "and"
+# outside braces, in either case, so a name holding that word, such as "Centers
+# for Disease Control and Prevention", is braced whole and stands as given.
+scopus_bibtex_author <- function(name) {
+  name <- scopus_refman_clean(name)
+  out <- scopus_bibtex_name(name)
+  if (grepl("(^| )and( |$)", out, ignore.case = TRUE)) {
+    return(paste0("{", scopus_bibtex_escape(name), "}"))
+  }
+  scopus_bibtex_escape(out)
+}
+
 # Escape the characters that are special in a BibTeX field value, in a SINGLE
 # pass so the braces introduced by the backslash replacement are not themselves
-# re-escaped.
+# re-escaped. BibTeX counts braces whether or not a backslash precedes them, so
+# where a value's own braces do not pair up, they are written as the LaTeX
+# commands for the two characters. "\{" would leave the field open, and the rest
+# of the entry with it.
 scopus_bibtex_escape <- function(x) {
   if (length(x) != 1L || is.na(x)) {
     return("")
@@ -105,9 +120,20 @@ scopus_bibtex_escape <- function(x) {
     "~" = "\\textasciitilde{}", "^" = "\\textasciicircum{}"
   )
   chars <- strsplit(as.character(x), "", fixed = TRUE)[[1]]
+  if (!scopus_braces_pair_up(chars)) {
+    map[c("{", "}")] <- c("\\textbraceleft{}", "\\textbraceright{}")
+  }
   hit <- chars %in% names(map)
   chars[hit] <- map[chars[hit]]
   paste(chars, collapse = "")
+}
+
+# TRUE when every opening brace among `chars` is closed, and none is closed
+# before it is opened. "} and {" holds as many of one as of the other, and does
+# not pair up.
+scopus_braces_pair_up <- function(chars) {
+  depth <- cumsum((chars == "{") - (chars == "}"))
+  length(depth) == 0L || (min(depth) == 0L && depth[length(depth)] == 0L)
 }
 
 # A base citation key for one record: first author surname plus year, reduced to
@@ -135,15 +161,25 @@ scopus_bibtex_key <- function(authors, year, scopus_id) {
 
 # Make a vector of base keys unique: the first use of a base is kept as-is, and
 # later repeats gain a suffix, so a multi-record export never emits duplicate
-# BibTeX keys (which biber rejects and bibtex silently drops).
+# BibTeX keys (which biber rejects and bibtex silently drops). A suffixed key
+# can still be another record's key: with no year to end them, two records by
+# "Smith" and one by "Smitha" give "smitha" twice. The suffixed one then moves on
+# to the next suffix that no record has, and every other key stands. The Python
+# twin gives the same keys.
 scopus_disambiguate <- function(keys) {
-  counts <- new.env(parent = emptyenv())
-  vapply(keys, function(k) {
-    n <- counts[[k]]
-    n <- if (is.null(n)) 0L else n
-    counts[[k]] <- n + 1L
-    if (n == 0L) k else if (n <= 26L) paste0(k, letters[n]) else paste0(k, n)
-  }, character(1), USE.NAMES = FALSE)
+  suffixed <- function(k, n) paste0(k, ifelse(n <= 26L, letters[n], n))
+  repeats <- stats::ave(seq_along(keys), keys, FUN = seq_along) - 1L
+  out <- unname(keys)
+  later <- which(repeats > 0L)
+  out[later] <- suffixed(keys[later], repeats[later])
+  for (i in later[out[later] %in% keys | duplicated(out[later])]) {
+    n <- repeats[i]
+    while (out[i] %in% out[-i]) {
+      n <- n + 1L
+      out[i] <- suffixed(keys[[i]], n)
+    }
+  }
+  out
 }
 
 # A column of one record, or NA when the set does not carry the column. Only a
@@ -210,12 +246,21 @@ scopus_refman_pages <- function(x) {
   pages
 }
 
+# A DOI as the BibTeX doi field holds it, unescaped. biblatex declares the
+# field verbatim, and the BibTeX styles that link a DOI pass it to \url, so a
+# backslash would be printed as part of the DOI ("10.1007/978-3-319-10470-6\_1").
+# Only a brace is written differently, in the percent-encoding the resolver
+# reads, since an unpaired one would leave the field open.
+scopus_bibtex_doi <- function(doi) {
+  gsub("}", "%7D", gsub("{", "%7B", doi, fixed = TRUE), fixed = TRUE)
+}
+
 # Build the BibTeX entry for one record (a one-row scopus_records), with a
 # pre-disambiguated `key`.
 scopus_bibtex_entry <- function(row, key) {
   fields <- character()
   add <- function(name, value) {
-    if (length(value) == 1L && !is.na(value) && nzchar(as.character(value))) {
+    if (scopus_refman_present(value)) {
       fields[[name]] <<- scopus_bibtex_escape(scopus_refman_clean(value))
     }
   }
@@ -223,9 +268,7 @@ scopus_bibtex_entry <- function(row, key) {
   auth <- scopus_refman_authors(row$authors)
   if (length(auth) > 0L) {
     fields[["author"]] <- paste(
-      vapply(auth, function(a) {
-        scopus_bibtex_escape(scopus_bibtex_name(scopus_refman_clean(a)))
-      }, character(1)),
+      vapply(auth, scopus_bibtex_author, character(1)),
       collapse = " and "
     )
   }
@@ -251,7 +294,9 @@ scopus_bibtex_entry <- function(row, key) {
   pages <- scopus_refman_pages(scopus_refman_field(row, "pages"))
   if (length(pages) > 0L) add("pages", paste(pages, collapse = "--"))
   add("issn", scopus_refman_field(row, "issn"))
-  add("doi", row$doi)
+  if (scopus_refman_present(row$doi)) {
+    fields[["doi"]] <- scopus_bibtex_doi(scopus_refman_clean(row$doi))
+  }
   add("abstract", scopus_refman_field(row, "abstract"))
   keywords <- scopus_refman_keywords(scopus_refman_field(row, "authkeywords"))
   if (length(keywords) > 0L) {
@@ -261,10 +306,14 @@ scopus_bibtex_entry <- function(row, key) {
     )
   }
   if (scopus_refman_present(row$scopus_id)) {
-    fields[["note"]] <- scopus_bibtex_escape(paste0("Scopus ID: ", row$scopus_id))
+    fields[["note"]] <- scopus_bibtex_escape(
+      paste0("Scopus ID: ", scopus_refman_clean(row$scopus_id))
+    )
   }
 
-  body <- paste0("  ", names(fields), " = {", unlist(fields), "},", collapse = "\n")
+  body <- if (length(fields) == 0L) "" else {
+    paste0("  ", names(fields), " = {", unlist(fields), "},", collapse = "\n")
+  }
   paste0("@", type, "{", key, ",\n", body, "\n}")
 }
 
@@ -274,7 +323,7 @@ scopus_ris_entry <- function(row) {
   type <- scopus_refman_type(code, scopus_ris_types, "JOUR")
   lines <- paste0("TY  - ", type)
   ris_add <- function(tag, value) {
-    if (length(value) == 1L && !is.na(value) && nzchar(as.character(value))) {
+    if (scopus_refman_present(value)) {
       lines <<- c(lines, paste0(tag, "  - ", scopus_refman_clean(value)))
     }
   }
@@ -330,7 +379,8 @@ scopus_refman_write <- function(out, file) {
 #' formats that reference managers (Zotero, EndNote, Mendeley) and LaTeX
 #' bibliographies import. Each record becomes one entry, with its authors split
 #' out and the 'Scopus' identifier kept as a note. BibTeX citation keys are made
-#' unique within the export, and special characters are escaped.
+#' unique within the export, and special characters are escaped in every BibTeX
+#' field but the DOI.
 #'
 #' A set retrieved with `fields = "extended"` (see [scopus_records()]) carries
 #' each record's 'Scopus' document type, and the entry is typed by it. A
@@ -362,7 +412,14 @@ scopus_refman_write <- function(out, file) {
 #' `COMPLETE`, and names given first are written as they stand. The `authors`
 #' column itself and the citation keys are unchanged. In a BibTeX title, every
 #' word with a capital after its first letter is braced (`{DNA}`,
-#' `{CRISPR-Cas9}`), so bibliography styles cannot lower-case it.
+#' `{CRISPR-Cas9}`), so bibliography styles cannot lower-case it. A name that
+#' holds the word 'and', as a group's can, is braced whole, so that BibTeX does
+#' not read it as two authors.
+#'
+#' The BibTeX `doi` field holds the DOI as it stands, since biblatex and the
+#' styles that link a DOI print the field literally. A style that prints it as
+#' plain text needs the `url` or `hyperref` package for a DOI with an
+#' underscore.
 #'
 #' An RIS entry gives the source title under `T2`, the tag 'Scopus' itself
 #' uses and reference managers read as the publication title, records the

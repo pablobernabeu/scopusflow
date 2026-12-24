@@ -26,7 +26,8 @@ Turns a \link{scopus_records} set into a BibTeX or RIS string, the interchange
 formats that reference managers (Zotero, EndNote, Mendeley) and LaTeX
 bibliographies import. Each record becomes one entry, with its authors split
 out and the 'Scopus' identifier kept as a note. BibTeX citation keys are made
-unique within the export, and special characters are escaped.
+unique within the export, and special characters are escaped in every BibTeX
+field but the DOI.
 }
 \details{
 A set retrieved with \code{fields = "extended"} (see \code{\link[=scopus_records]{scopus_records()}}) carries
@@ -59,7 +60,14 @@ takes for a single given name. Names that already carry a comma, as under
 \code{COMPLETE}, and names given first are written as they stand. The \code{authors}
 column itself and the citation keys are unchanged. In a BibTeX title, every
 word with a capital after its first letter is braced (\code{{DNA}},
-\code{{CRISPR-Cas9}}), so bibliography styles cannot lower-case it.
+\code{{CRISPR-Cas9}}), so bibliography styles cannot lower-case it. A name that
+holds the word 'and', as a group's can, is braced whole, so that BibTeX does
+not read it as two authors.
+
+The BibTeX \code{doi} field holds the DOI as it stands, since biblatex and the
+styles that link a DOI print the field literally. A style that prints it as
+plain text needs the \code{url} or \code{hyperref} package for a DOI with an
+underscore.
 
 An RIS entry gives the source title under \code{T2}, the tag 'Scopus' itself
 uses and reference managers read as the publication title, records the

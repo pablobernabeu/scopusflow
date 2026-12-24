@@ -391,3 +391,105 @@ test_that("embedded newlines are folded so RIS stays line-structured", {
   expect_true(grepl("TI  - Line one Line two", ris, fixed = TRUE))
   expect_false(grepl("\nLine two", ris, fixed = TRUE))
 })
+
+# Read a BibTeX file as BibTeX does: a value runs to the brace that closes it,
+# and a backslash before a brace changes nothing. Returns one list per entry,
+# with its key and fields, and stops at the first thing that is not BibTeX.
+parse_bibtex <- function(bib) {
+  chars <- strsplit(bib, "", fixed = TRUE)[[1]]
+  pos <- 1L
+  read <- function(pattern) {
+    rest <- paste(chars[seq(pos, length(chars))], collapse = "")
+    m <- regmatches(rest, regexpr(paste0("^", pattern), rest, perl = TRUE))
+    if (length(m) == 0L) stop("not BibTeX: ", substr(rest, 1L, 60L), call. = FALSE)
+    pos <<- pos + nchar(m)
+    m
+  }
+  entries <- list()
+  while (pos <= length(chars)) {
+    head <- read("\\s*@[a-z]+\\{[A-Za-z0-9]+,\\s*")
+    fields <- character()
+    while (chars[pos] != "}") {
+      name <- sub(" = \\{$", "", read("[a-z]+ = \\{"))
+      depth <- cumsum((chars == "{") - (chars == "}"))
+      end <- which(depth < depth[pos - 1L] & seq_along(chars) >= pos)[1]
+      if (is.na(end)) stop("not BibTeX: `", name, "` is left open", call. = FALSE)
+      fields[[name]] <- paste(chars[seq_len(end - pos) + pos - 1L], collapse = "")
+      pos <- end + 1L
+      read(",\\s*")
+    }
+    read("\\}\\s*")
+    entries <- c(entries, list(list(key = sub(".*\\{(.*),\\s*$", "\\1", head),
+                                    fields = fields)))
+  }
+  entries
+}
+
+bibtex_fields_fixture <- function() {
+  jsonlite::fromJSON(test_path("fixtures", "bibtex-fields.json"), simplifyVector = FALSE)
+}
+
+records_of <- function(...) {
+  scopusflow:::scopus_coerce_records(data.frame(..., stringsAsFactors = FALSE))
+}
+
+test_that("a brace left unpaired in a title does not break the entry", {
+  # Escaped as "\{", the brace still opens a group for BibTeX, which then loses
+  # the fields after the title, and biber stops at the file.
+  cases <- bibtex_fields_fixture()$titles
+  recs <- records_of(title = vapply(cases, function(case) case$title, character(1)),
+                     year = 2020L, publication = "J")
+  entries <- parse_bibtex(as_bibtex(recs))
+  expect_length(entries, length(cases))
+  for (i in seq_along(cases)) {
+    expect_identical(entries[[i]]$fields, c(title = cases[[i]]$bibtex, journal = "J",
+                                            year = "2020"))
+  }
+})
+
+test_that("any title, abstract, author, source or keyword gives an entry BibTeX reads", {
+  alphabet <- c("{", "}", "\\", "%", "$", "#", "&", "_", "~", "^", "\"", "@", ",", "=",
+                ";", "|", "(", ")", ".", " ", " ", "a", "DNA", "and", "\n", "\u00e9")
+  text <- function(n) {
+    vapply(seq_len(n), function(i) {
+      paste(sample(alphabet, sample(12L, 1L), replace = TRUE), collapse = "")
+    }, character(1))
+  }
+  recs <- withr::with_seed(20, records_of(
+    title = text(150), abstract = text(150), authors = text(150), publication = text(150),
+    authkeywords = text(150), doi = text(150), scopus_id = as.character(1:150)
+  ))
+  entries <- parse_bibtex(as_bibtex(recs))
+  expect_identical(vapply(entries, function(e) e$fields[["note"]], character(1)),
+                   paste("Scopus ID:", 1:150))
+  expect_identical(anyDuplicated(vapply(entries, `[[`, character(1), "key")), 0L)
+  # LaTeX does not count an escaped brace, and the rest must pair up for it too.
+  values <- unlist(lapply(entries, function(e) e$fields[names(e$fields) != "doi"]))
+  plain <- strsplit(gsub("\\\\[{}]", "", values, perl = TRUE), "", fixed = TRUE)
+  expect_true(all(vapply(plain, scopusflow:::scopus_braces_pair_up, logical(1))))
+})
+
+test_that("the BibTeX doi field holds the DOI unescaped", {
+  # biblatex prints the field literally, so "\_" would put a backslash in it.
+  cases <- bibtex_fields_fixture()$dois
+  recs <- records_of(doi = vapply(cases, function(case) case$doi, character(1)))
+  entries <- parse_bibtex(as_bibtex(recs))
+  expect_identical(vapply(entries, function(e) e$fields[["doi"]], character(1)),
+                   vapply(cases, function(case) case$bibtex, character(1)))
+})
+
+test_that("citation keys differ even when no year ends them, and a key that did not clash stays", {
+  # "smitha", suffixed from "smith", is also the key a record by Smitha takes.
+  for (case in bibtex_fields_fixture()$keys) {
+    entries <- parse_bibtex(as_bibtex(records_of(authors = unlist(case$authors))))
+    expect_identical(vapply(entries, `[[`, character(1), "key"), unlist(case$keys))
+  }
+  # Past the alphabet the suffix is a number.
+  keys <- scopusflow:::scopus_disambiguate(rep("li2020", 28L))
+  expect_identical(keys[c(1L, 2L, 27L, 28L)], c("li2020", "li2020a", "li2020z", "li202027"))
+  expect_identical(scopusflow:::scopus_disambiguate(character()), character())
+})
+
+test_that("a record with nothing to export still gives an entry BibTeX reads", {
+  expect_identical(parse_bibtex(as_bibtex(records_of(doi = NA)))[[1]]$fields, character())
+})
