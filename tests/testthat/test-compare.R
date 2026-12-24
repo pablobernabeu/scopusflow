@@ -167,6 +167,20 @@ test_that("the reference and the terms are sent and labelled without outer white
   expect_length(sent, 0L)
 })
 
+test_that("a missing total is recorded as NA with a warning", {
+  local_scopus_test_env()
+  httr2::local_mocked_responses(function(req) {
+    q <- httr2::url_parse(req$url)$query
+    if (grepl("t1", q$query, fixed = TRUE) && identical(q$date, "2020")) {
+      return(mock_json_response(list(`search-results` = list(entry = list()))))
+    }
+    mock_search_results(list(), total = 10L)
+  })
+  expect_warning(cmp <- scopus_compare_topics("ref", c("t1", "t2"), 2019:2020),
+                 "No count returned for 1 .*t1 2020.*recorded as")
+  expect_identical(cmp$n[cmp$abridged_query == "t1"], c(10, NA))
+})
+
 test_that("invalid inputs are rejected before any request", {
   local_scopus_test_env()
   expect_error(scopus_compare_topics("ref", character(0), 2015:2016),

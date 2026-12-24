@@ -44,10 +44,11 @@ query (see \code{\link[=scopus_plan]{scopus_plan()}}).}
 A tibble of class \code{scopus_comparison} with the columns \code{query} (the
 full query used), \code{query_type} (\code{"reference"} or \code{"comparison"}),
 \code{abridged_query} (the reference or the term as given, trimmed, which labels
-the topic in the plot), \code{year}, \code{n} (records that
-year, as a double, so that very large counts are exact), \code{reference_n}
-(reference records that year, likewise a double), \code{comparison_percentage}
-(\code{100 * n / reference_n}, or \code{NA} when \code{reference_n} is 0) and
+the topic in the plot), \code{year}, \code{n} (records that year, as a double, so that
+very large counts are exact, or \code{NA}, with a warning, when the response
+omits the total), \code{reference_n} (reference records that year, likewise a
+double), \code{comparison_percentage} (\code{100 * n / reference_n}, or \code{NA} when
+\code{reference_n} is 0 or either count is \code{NA}) and
 \code{average_comparison_percentage} (the same ratio computed on period totals,
 over the years where both counts are available). Comparison rows are sorted
 by descending average percentage, with ties broken by \code{abridged_query} in

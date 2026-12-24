@@ -26,10 +26,11 @@
 #' @return A tibble of class `scopus_comparison` with the columns `query` (the
 #'   full query used), `query_type` (`"reference"` or `"comparison"`),
 #'   `abridged_query` (the reference or the term as given, trimmed, which labels
-#'   the topic in the plot), `year`, `n` (records that
-#'   year, as a double, so that very large counts are exact), `reference_n`
-#'   (reference records that year, likewise a double), `comparison_percentage`
-#'   (`100 * n / reference_n`, or `NA` when `reference_n` is 0) and
+#'   the topic in the plot), `year`, `n` (records that year, as a double, so that
+#'   very large counts are exact, or `NA`, with a warning, when the response
+#'   omits the total), `reference_n` (reference records that year, likewise a
+#'   double), `comparison_percentage` (`100 * n / reference_n`, or `NA` when
+#'   `reference_n` is 0 or either count is `NA`) and
 #'   `average_comparison_percentage` (the same ratio computed on period totals,
 #'   over the years where both counts are available). Comparison rows are sorted
 #'   by descending average percentage, with ties broken by `abridged_query` in
@@ -143,6 +144,13 @@ scopus_compare_topics <- function(reference_query,
 
   out <- do.call(rbind, rows)
   rownames(out) <- NULL
+  if (anyNA(out$n)) {
+    missing_counts <- paste(out$abridged_query, out$year)[is.na(out$n)]
+    n_missing <- length(missing_counts)
+    cli::cli_warn(
+      "No count returned for {n_missing} year-topic value{?s} ({.val {missing_counts}}); recorded as {.val NA}."
+    )
+  }
 
   # Sort comparison terms by descending average percentage; reference first.
   # Ties follow the topic in byte order (method = "radix"), so the rows come in
