@@ -958,6 +958,24 @@ test_that("caching writes per-identifier files and resume avoids re-fetching", {
   expect_equal(nrow(ab), 2L)
 })
 
+test_that("named identifiers resume from their own checkpoints", {
+  # trimws() keeps names, and the name kept each checkpoint from matching the
+  # identifier that wrote it, so every resume spent the batch's requests again.
+  local_scopus_test_env()
+  cache <- withr::local_tempdir()
+  calls <- 0L
+  httr2::local_mocked_responses(function(req) {
+    calls <<- calls + 1L
+    mock_abstract(list(`prism:doi` = mock_request_doi(req), `dc:title` = "T"))
+  })
+  ids <- c(first = "10.1/a", second = "10.1/b")
+  first <- scopus_abstract(ids, cache_dir = cache)
+  expect_null(names(first$id))
+  again <- expect_no_warning(scopus_abstract(ids, cache_dir = cache))
+  expect_equal(calls, 2L)
+  expect_identical(again$id, c("10.1/a", "10.1/b"))
+})
+
 test_that("a cache_dir that is not a directory is refused before any request", {
   local_scopus_test_env()
   calls <- 0L

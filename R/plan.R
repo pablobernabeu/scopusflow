@@ -91,8 +91,11 @@ scopus_plan <- function(query,
 # Build a plan from arguments already checked as scopus_plan() checks them.
 # scopus_fetch() attaches the plan it ran through this, since its own checks
 # have run by then, and a second scopus_check_query() would repeat any warning
-# the query raised.
+# the query raised. A query picked out of a named vector carries its name, which
+# is no part of the search and would keep the plan from matching the
+# checkpoints it wrote, so the name is dropped.
 scopus_new_plan <- function(query, years, field, view, page_size, partition) {
+  query <- unname(query)
   wrapped <- scopus_wrap_field(query, field)
 
   if (partition == "year") {

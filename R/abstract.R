@@ -229,7 +229,8 @@ scopus_abstract <- function(ids,
       "`ids` must be a non-empty character vector of identifiers."
     )
   }
-  ids <- trimws(ids)
+  # Unnamed, since a checkpoint is matched on its identifier alone.
+  ids <- unname(trimws(ids))
   if (by == "scopus_id") {
     ids <- sub("^SCOPUS_ID:", "", ids)
   }

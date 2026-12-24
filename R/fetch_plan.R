@@ -387,10 +387,13 @@ scopus_cell_cache_current <- function(cached, cell) {
 # request with its extra columns dropped (see scopus_serve_checkpoint()).
 scopus_cell_cache_fits <- function(cached, cell, max_results, paging = "offset",
                                    fields = "core") {
+  # Compared by their text alone: a plan or a checkpoint saved by an earlier
+  # version can carry the name its query had in the caller's vector.
+  query <- unname(cell$query)
   q <- if (is.data.frame(cached)) cached[["query"]] else NULL
   if (!is.null(q)) {
     q <- unique(q[!is.na(q)])
-    if (length(q) > 1L || (length(q) == 1L && !identical(q, cell$query))) {
+    if (length(q) > 1L || (length(q) == 1L && !identical(unname(q), query))) {
       return(FALSE)
     }
   }
@@ -405,7 +408,7 @@ scopus_cell_cache_fits <- function(cached, cell, max_results, paging = "offset",
   if (is.null(meta)) {
     return(TRUE)
   }
-  identical(meta$query, cell$query) &&
+  identical(unname(meta$query), query) &&
     identical(meta$date, cell$date) &&
     identical(meta$view, cell$view) &&
     identical(meta$page_size, cell$page_size) &&

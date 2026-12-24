@@ -59,6 +59,39 @@ test_that("a checkpoint from a different plan is refetched, not served", {
   expect_equal(calls, calls_after)
 })
 
+test_that("a query picked from a named vector resumes from its own checkpoints", {
+  # The name travelled on the plan's query and was lost from the records', so
+  # each resume took the checkpoint for another request's and fetched it again.
+  local_scopus_test_env()
+  cache <- withr::local_tempdir()
+  calls <- 0L
+  httr2::local_mocked_responses(function(req) {
+    calls <<- calls + 1L
+    mock_corpus(total = 1L)(req)
+  })
+  queries <- c(main = "graphene", other = "cobalt")
+  plan <- scopus_plan(queries["main"], years = 2019:2020, partition = "year")
+  expect_null(names(plan$query))
+  expect_null(names(attr(plan, "base_query")))
+  scopus_fetch_plan(plan, cache_dir = cache)
+  expect_equal(calls, 2L)
+  expect_no_warning(scopus_fetch_plan(plan, cache_dir = cache))
+  expect_equal(calls, 2L)
+
+  # A plan saved with the name, and a checkpoint whose manifest kept it, still
+  # match the same query without it.
+  named <- plan
+  named$query <- c(main = "graphene", main = "graphene")
+  expect_no_warning(scopus_fetch_plan(named, cache_dir = cache))
+  for (file in list.files(cache, full.names = TRUE)) {
+    saved <- readRDS(file)
+    names(attr(saved, "cache_meta")$query) <- "main"
+    saveRDS(saved, file)
+  }
+  expect_no_warning(scopus_fetch_plan(plan, cache_dir = cache))
+  expect_equal(calls, 2L)
+})
+
 test_that("a year-partitioned plan does not serve another year's checkpoint", {
   # Every cell of a year-partitioned plan carries the same wrapped query, the
   # year travelling separately as the `date` parameter, so keying checkpoints on
