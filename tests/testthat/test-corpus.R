@@ -158,6 +158,29 @@ test_that("records with a missing identifier are dropped with a warning", {
   expect_equal(corpus$title, "A")
 })
 
+test_that("records with a blank identifier are dropped as well, and the rest looked up", {
+  # A blank cell is common in a table read from another tool. scopus_abstract()
+  # refuses one with an error about `ids`, an argument scopus_corpus() does not
+  # have, so none may reach it.
+  local_scopus_test_env()
+  records <- tibble::tibble(
+    doi = c("10.1/a", "", " \u00a0", "10.1/b\u00a0"), scopus_id = c("1", "2", "3", ""),
+    title = c("A", "B", "C", "D"), year = 2020L
+  )
+  httr2::local_mocked_responses(function(req) {
+    mock_abstract(list(`prism:doi` = "10.1/a"))
+  })
+  expect_warning(
+    corpus <- scopus_corpus(records),
+    regexp = "Dropped 2 records with no usable doi.", fixed = TRUE,
+    class = "scopus_warning_dropped_records"
+  )
+  expect_identical(corpus$title, c("A", "D"))
+  expect_identical(corpus$id, c("10.1/a", "10.1/b"))
+  # The records' own identifier fills a gap, and a blank one stays missing.
+  expect_identical(corpus$scopus_id, c("1", NA))
+})
+
 test_that("scopus_corpus validates its input shape", {
   expect_error(scopus_corpus(data.frame(x = 1)), class = "scopus_error_bad_input")
   # Every identifier missing warns once per dropped record, then still

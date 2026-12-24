@@ -68,8 +68,8 @@ document's keywords of the kind \code{keywords} names, split out of the joined
 empty when the document has none, the field is unavailable or
 \code{view = "REF"}. \code{references} is a list-column holding, for each document,
 the \code{references} data frame \code{\link[=scopus_abstract]{scopus_abstract()}} returns, with one row per
-cited work. A record in \code{records} whose identifier is \code{NA} is dropped,
-with a \code{scopus_warning_dropped_records} warning naming how many.
+cited work. A record in \code{records} whose identifier is \code{NA} or blank is
+dropped, with a \code{scopus_warning_dropped_records} warning naming how many.
 
 The number of Abstract Retrieval requests made and the most recently
 parsed quota are attached as the \code{n_requests} and \code{quota} attributes, as

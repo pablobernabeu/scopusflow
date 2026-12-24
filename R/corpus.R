@@ -55,8 +55,8 @@
 #'   empty when the document has none, the field is unavailable or
 #'   `view = "REF"`. `references` is a list-column holding, for each document,
 #'   the `references` data frame [scopus_abstract()] returns, with one row per
-#'   cited work. A record in `records` whose identifier is `NA` is dropped,
-#'   with a `scopus_warning_dropped_records` warning naming how many.
+#'   cited work. A record in `records` whose identifier is `NA` or blank is
+#'   dropped, with a `scopus_warning_dropped_records` warning naming how many.
 #'
 #'   The number of Abstract Retrieval requests made and the most recently
 #'   parsed quota are attached as the `n_requests` and `quota` attributes, as
@@ -164,7 +164,9 @@ scopus_corpus <- function(records,
   )
   retrieved_at <- attr(records, "retrieved_at")
 
-  ids <- records[[by]]
+  # Trimmed text, with NA for a blank identifier as for a missing one, since
+  # scopus_abstract() refuses both.
+  ids <- scopus_tf_text(records[[by]])
   keep <- !is.na(ids)
   n_dropped <- sum(!keep)
   if (n_dropped > 0L) {
@@ -242,7 +244,7 @@ scopus_corpus <- function(records,
 scopus_split_terms <- function(joined, n) {
   joined <- joined %||% rep(NA_character_, n)
   lapply(joined, function(x) {
-    if (length(x) != 1L || is.na(x)) character() else trimws(strsplit(x, ";", fixed = TRUE)[[1]])
+    if (length(x) != 1L || is.na(x)) character() else scopus_trim(strsplit(x, ";", fixed = TRUE)[[1]])
   })
 }
 
@@ -338,7 +340,7 @@ scopus_split_terms <- function(joined, n) {
 #' @export
 as_theoryforge_corpus <- function(corpus, id) {
   if (missing(id) || !is.character(id) || length(id) != 1L || is.na(id) ||
-      !nzchar(trimws(id))) {
+      !nzchar(scopus_trim(id))) {
     scopus_abort_bad_input(
       paste0("`id` must be a single non-empty string naming the corpus, since ",
              "a scopus_corpus() result carries no name of its own.")
@@ -416,8 +418,8 @@ as_theoryforge_corpus <- function(corpus, id) {
       references = I(unique(refs[!is.na(refs)]))
     )
     title <- corpus$title[[i]]
-    if (is.character(title) && length(title) == 1L && !is.na(title) && nzchar(trimws(title))) {
-      record$title <- trimws(title)
+    if (is.character(title) && length(title) == 1L && !is.na(title) && nzchar(scopus_trim(title))) {
+      record$title <- scopus_trim(title)
     }
     record["year"] <- list(scopus_tf_year(corpus$year[[i]]))
     record
@@ -502,7 +504,7 @@ scopus_tf_text <- function(x) {
     out[whole] <- sprintf("%.0f", x[whole])
     return(out)
   }
-  x <- trimws(as.character(x))
+  x <- scopus_trim(as.character(x))
   x[!is.na(x) & !nzchar(x)] <- NA_character_
   x
 }
@@ -533,7 +535,7 @@ scopus_tf_keywords <- function(x) {
   if (!is.character(x)) {
     return(character())
   }
-  x <- tolower(trimws(x))
+  x <- tolower(scopus_trim(x))
   unique(x[!is.na(x) & nzchar(x)])
 }
 
