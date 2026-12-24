@@ -48,25 +48,26 @@ summary.scopus_records <- function(object, ...) {
         object$title[which.max(object$citations)]
       },
       top_source = if (length(sources) == 0L) NA_character_ else {
-        names(sort(table(sources), decreasing = TRUE))[1]
+        names(scopus_tally(sources))[1]
       },
       doc_types = if ("doc_type" %in% names(object)) {
-        scopus_tally_doc_types(object$doc_type)
+        scopus_tally(object$doc_type)
       }
     ),
     class = "scopus_records_summary"
   )
 }
 
-# How many records carry each document-type code, as a named integer vector,
-# most frequent first. Ties are ordered by code in byte order, so the order
-# does not depend on the locale. A record with no code is left out.
-scopus_tally_doc_types <- function(codes) {
-  codes <- codes[!is.na(codes)]
-  if (length(codes) == 0L) {
+# How many records carry each value, a document-type code or a source title, as
+# a named integer vector, most frequent first. Ties are ordered by the value in
+# byte order, as scopus_top() orders them, so the order does not depend on the
+# locale. A record with no value is left out.
+scopus_tally <- function(x) {
+  x <- x[!is.na(x)]
+  if (length(x) == 0L) {
     return(stats::setNames(integer(), character()))
   }
-  counts <- table(codes)
+  counts <- table(x)
   n <- as.integer(counts)
   values <- names(counts)
   ord <- order(-n, values, method = "radix")
