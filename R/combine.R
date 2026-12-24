@@ -223,7 +223,7 @@ scopus_dedupe_groups <- function(ids, dois, rule) {
   }
   # A blank identifier is no identifier. A CSV written by the Python twin or by
   # a spreadsheet leaves the field empty, which read.csv() reads as "".
-  ids <- trimws(as.character(ids))
+  ids <- scopus_trim(as.character(ids))
   ids[!is.na(ids) & !nzchar(ids)] <- NA_character_
   dois <- tolower(scopus_tidy_dois(dois))
   both <- !is.na(ids) & !is.na(dois)

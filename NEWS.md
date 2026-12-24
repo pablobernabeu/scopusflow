@@ -32,6 +32,33 @@
   removed, and after a last merge without `dedupe` it said that none had been.
   `rule` then lists every rule applied, and `shared_dois` and `filtered` are
   new in the `combined` attribute.
+* `read_scopus_records()` refuses a `.csv` file with none of the record
+  columns, such as one separated by semicolons, and names the columns it found.
+  It returned records with every field missing. A file with some of the columns
+  and no rows now reads.
+* `read_scopus_records()` keeps a column you added to a record set, which it
+  dropped from a `.csv` file without a message.
+* `as_bibtex()` writes a DOI as it stands, where it escaped underscores and
+  biblatex printed a wrong DOI. Export the records again if a `.bib` file made
+  by an earlier release has such a DOI.
+* `as_bibtex()` gives a valid entry for a title or abstract with an unpaired
+  brace, where BibTeX lost the fields after it and biber stopped. It braces a
+  group's name that holds the word 'and', where BibTeX read two authors, and
+  gives every entry its own citation key, where records without a year could
+  share one and BibTeX dropped the second.
+* `as_bibtex()` and `as_ris()` refuse `file = ""`, where they returned as if a
+  file had been written.
+* `scopus_extract_dois()`, both diffs, `scopus_combine()` and the corpus writer
+  clean a DOI such as `doi: https://doi.org/10.1/a`, and a no-break space
+  around a DOI or an identifier, where each counted as another record.
+* `scopus_extract_dois()` and `scopus_diff_dois()` name the columns of a data
+  frame without a `doi` column, where the error did not say what was missing.
+* `as_bibliometrix()` accepts a set without records, where it stopped with an
+  error.
+* `scopus_corpus()` drops a record with a blank identifier and warns, where one
+  stopped the whole corpus.
+* `summary()` breaks a tie between the most frequent sources as `scopus_top()`
+  does, where the answer depended on the locale.
 
 # scopusflow 0.5.0
 

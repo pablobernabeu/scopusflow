@@ -296,3 +296,12 @@ test_that("a set that has lost records since its merge brings no counts", {
   expect_true(joined$filtered)
   expect_true(attr(scopus_combine(scopus_combine(ab[1:50, ], a), a), "combined")$filtered)
 })
+
+test_that("a no-break space after an identifier does not make another record", {
+  x <- example_records[c(1, 1), ]
+  x$scopus_id <- c("85000000001", "85000000001\u00a0")
+  x$doi <- NA_character_
+  expect_identical(nrow(scopus_combine(x, dedupe = TRUE)), 1L)
+  x$doi <- c("10.1/a", "10.1/b")
+  expect_identical(as.character(scopus_diff_records(x[1, ], x[2, ])$status), "unchanged")
+})
