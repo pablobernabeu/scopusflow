@@ -59,6 +59,17 @@
   stopped the whole corpus.
 * `summary()` breaks a tie between the most frequent sources as `scopus_top()`
   does, where the answer depended on the locale.
+* `run_app()` says that a harvest may be incomplete, and why, when a cell holds
+  fewer records than the API reports for it, where it announced a plain
+  success. A note in the Retrieval panel stays while the records are on screen.
+  The live terminal prints each warning as it is raised, where it gave only
+  their number once there were more than ten.
+* The harvest in `run_app()` sends an institutional token set as the
+  `scopusflow.inst_token` option and keeps the timeout and retry options, where
+  only the size check and the comparison did.
+* The script that `run_app()` writes saves the comparison's counts to
+  `scopus-comparison.csv` and draws each plot only where ggplot2 is installed
+  and there is something to draw, where it stopped with an error.
 
 # scopusflow 0.5.0
 
