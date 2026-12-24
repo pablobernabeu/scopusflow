@@ -108,7 +108,7 @@
   rows and the colours of the figure followed the locale.
 * A query or a title in which a zero-width character stands as a word of its
   own no longer stops `run_app()`, `verbose = TRUE` or a print method with an
-  internal error of cli's at a console with colour.
+  internal error at a console with colour.
 * A warning or a progress line that repeats a term, a concept or an identifier
   with a zero-width character no longer stops `scopus_compare_topics()`,
   `scopus_intersections()` or `scopus_abstract()` at a console with colour.
