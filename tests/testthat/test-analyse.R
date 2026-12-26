@@ -401,6 +401,7 @@ test_that("the axes of a trend show whole counts and years within the span", {
 })
 
 test_that("autoplot() says when records have been taken out of a set", {
+  skip_if_not_installed("ggplot2")
   note <- paste("Records have been taken out of this set,",
                 "so a year can show fewer than its search found.", sep = "\n")
   recs <- example_records
