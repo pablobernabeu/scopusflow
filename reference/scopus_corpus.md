@@ -113,8 +113,8 @@ or `view = "REF"`. `references` is a list-column holding, for each
 document, the `references` data frame
 [`scopus_abstract()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_abstract.md)
 returns, with one row per cited work. A record in `records` whose
-identifier is `NA` is dropped, with a `scopus_warning_dropped_records`
-warning naming how many.
+identifier is `NA` or blank is dropped, with a
+`scopus_warning_dropped_records` warning naming how many.
 
 The number of Abstract Retrieval requests made and the most recently
 parsed quota are attached as the `n_requests` and `quota` attributes, as

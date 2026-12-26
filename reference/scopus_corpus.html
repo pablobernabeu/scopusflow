@@ -171,8 +171,8 @@ document's keywords of the kind <code>keywords</code> names, split out of the jo
 empty when the document has none, the field is unavailable or
 <code>view = "REF"</code>. <code>references</code> is a list-column holding, for each document,
 the <code>references</code> data frame <code><a href="scopus_abstract.html">scopus_abstract()</a></code> returns, with one row per
-cited work. A record in <code>records</code> whose identifier is <code>NA</code> is dropped,
-with a <code>scopus_warning_dropped_records</code> warning naming how many.</p>
+cited work. A record in <code>records</code> whose identifier is <code>NA</code> or blank is
+dropped, with a <code>scopus_warning_dropped_records</code> warning naming how many.</p>
 <p>The number of Abstract Retrieval requests made and the most recently
 parsed quota are attached as the <code>n_requests</code> and <code>quota</code> attributes, as
 <code><a href="scopus_abstract.html">scopus_abstract()</a></code> attaches them. Three more attributes carry what

@@ -111,6 +111,16 @@ worker’s output, streaming a line as each year-cell starts, and a
 progress bar counts the cells already finished. Cancel ends the
 background process at once and abandons the cell being fetched.
 
+The Live terminal also shows each warning as the harvest raises it. A
+cell can come back with fewer records than the API reports for it, as
+one that matches more than 5000 records does. The notice at the end then
+says that the harvest may be incomplete and why, and a note in the
+Retrieval panel says how many cells are short for as long as the records
+are on screen. Partitioning a broad search by year, or running the
+script with `cursor = TRUE` in its
+[`scopus_fetch_plan()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_fetch_plan.md)
+call, retrieves more of it.
+
 Internally, the app builds a
 [`scopus_plan()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_plan.md)
 from your choices and hands it to
@@ -166,11 +176,12 @@ were replayed from the bundled corpus. Its
 call keeps the plan’s checkpoints in a directory of their own under
 [`scopus_cache_dir()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_cache_dir.md),
 named from the query and the years with a short hash added. Scripts for
-different searches therefore never overwrite each other’s cells. The
-records are saved before anything is plotted, and the plot is drawn only
-where ggplot2 is installed. With comparison terms entered, the script
-ends with the comparison, run over the same years as in the app.
-Download script saves exactly what you see.
+different searches therefore never overwrite each other’s cells. With
+comparison terms entered, the script ends with the comparison, run over
+the same years as in the app. The records and the comparison’s counts
+are saved before they are plotted, and each plot is drawn only where
+ggplot2 is installed and there is something to draw. Download script
+saves exactly what you see.
 
 ![The Reproducible code panel, holding the opening of the script the app
 has written from the choices in the sidebar. It starts with the comment

@@ -78,7 +78,13 @@ scopus_fetch_plan(
 - resume:
 
   Logical. When `TRUE` and `cache_dir` is set, a cell whose cache file
-  already exists is loaded from disk, sparing a second request.
+  already exists is loaded from disk, sparing a second request. A cell
+  that came back short is served from its checkpoint as well, with the
+  warning it gave when it was fetched. It is not fetched again unasked,
+  since the API's total can stay above what the API returns, and each
+  resume would then spend the cell's requests again. The warning names
+  the checkpoint to delete to fetch that cell again. `resume = FALSE`
+  fetches every cell again.
 
 - api_key, inst_token:
 

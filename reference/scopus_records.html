@@ -94,8 +94,10 @@ comparison and export helpers all take it.</p>
 <dd><p>For <code>scopus_records()</code>, a parsed <code>search-results</code> list (the value of
 <code>httr2::resp_body_json(resp)[["search-results"]]</code>), a bare list of entry
 objects or an existing <code>scopus_records</code> object, which is returned
-unchanged. For <code>is_scopus_records()</code>, any object to test. For the
-coercion methods, a <code>scopus_records</code> object.</p></dd>
+unchanged. Any other data frame raises a <code>scopus_error_bad_input</code> error,
+and <code><a href="write_scopus_records.html">read_scopus_records()</a></code> reads a saved record table back. For
+<code>is_scopus_records()</code>, any object to test. For the coercion methods, a
+<code>scopus_records</code> object.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -143,7 +145,9 @@ years with <code>partition = "none"</code> searches 2015 to 2020 and draws all s
 Without a plan, or with one that sent no year limit, the bars run from the
 first year in the records to the last. When a <code>max_results</code> cap stopped any
 cell of the retrieval, a caption says that the bars count records
-retrieved, not publications per year. When the years plotted reach the
+retrieved, not publications per year. When records have been taken out of
+the set since it was retrieved, the caption says that a year can show fewer
+than its search found. When the years plotted reach the
 year of the recorded <code>retrieved_at</code>, the caption also says that year was
 incomplete when the records were retrieved, as <code><a href="plot_scopus_trend.html">plot_scopus_trend()</a></code> does.</p>
 <p>A tibble of class <code>scopus_records</code> with the columns

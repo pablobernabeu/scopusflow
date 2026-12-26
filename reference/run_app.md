@@ -12,11 +12,12 @@ the app's key field to query 'Scopus' for real. The app uses only that
 key, held in the session, and does not read `SCOPUS_API_KEY` or the
 `scopusflow.api_key` option, while the script it writes finds the key as
 [`scopus_has_key()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_has_key.md)
-describes. The app runs on your own machine. Your API key goes only to
-Elsevier's API, with each request, and the requests come from your own
-network, which is what the 'Scopus' API expects. It needs the suggested
-packages shiny, bslib and callr, and ggplot2 for the plots and fansi for
-coloured terminal output.
+describes. An institutional token, for which the app has no field, is
+found as described there. The app runs on your own machine. Your API key
+goes only to Elsevier's API, with each request, and the requests come
+from your own network, which is what the 'Scopus' API expects. It needs
+the suggested packages shiny, bslib and callr, and ggplot2 for the plots
+and fansi for coloured terminal output.
 
 ## Usage
 

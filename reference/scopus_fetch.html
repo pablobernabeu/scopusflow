@@ -94,7 +94,8 @@ meaning all available records up to the API ceiling. With the default
 offset-based paging, the 'Scopus' Search API refuses offsets of 5000 or
 more, so a single query yields at most 5000 records. One that matches
 more, with <code>max_results</code> above 5000, gives a <code>scopus_warning_capped</code>
-warning. Set <code>cursor = TRUE</code>, or partition the search by year with
+warning, and so does one that reaches 5000 records when the response gave
+no total. Set <code>cursor = TRUE</code>, or partition the search by year with
 <code><a href="scopus_plan.html">scopus_plan()</a></code>, to go beyond that.</p></dd>
 
 
@@ -178,7 +179,8 @@ when it was given one, so the search record can say whether the
 retrieval stopped at it. <code>plan</code> is the one-cell plan the call ran,
 <code>scopus_plan(query, years, field, view, page_size, partition = "none")</code>, so
 the search record states the field tag and the year limit the request
-carried. These attributes survive a <code>.rds</code> round trip through
+carried, and <code>cell_totals</code> holds what that cell retrieved, as in
+<code><a href="scopus_fetch_plan.html">scopus_fetch_plan()</a></code>. These attributes survive a <code>.rds</code> round trip through
 <code><a href="write_scopus_records.html">write_scopus_records()</a></code> but not a <code>.csv</code> one, which carries columns only.
 A retrieval that comes back with fewer records than the API reported
 warns with a <code>scopus_warning_shortfall</code>, as each cell of

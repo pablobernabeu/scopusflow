@@ -49,9 +49,21 @@ tibble.
 ## Details
 
 A `.csv` file is written and read as UTF-8 in every locale. One written
-by another tool reads back as well, and a blank field in it reads as
+by another tool reads back as well, provided that it is separated by
+commas and spells at least one column as
+[`scopus_records()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_records.md)
+does. A file with none of those columns raises a
+`scopus_error_bad_input` error that names the columns it has. A record
+column that the file lacks is filled with `NA`. A blank field reads as
 missing, since pandas and spreadsheet software write a missing value
-that way, where R writes `NA`.
+that way, and so does the text `NA`, which R writes for one. A field
+that holds the word `NA` itself therefore reads as missing too.
+
+Any other column, such as a screening decision that you added, is kept
+after the record columns. The `.rds` form keeps its type. From a `.csv`
+file, it takes the type its values suggest, as
+[`utils::type.convert()`](https://rdrr.io/r/utils/type.convert.html)
+finds it, so a code such as `007` becomes the number 7.
 
 ## Examples
 

@@ -238,7 +238,9 @@ identifier.</p>
 so an interrupted or quota-limited batch resumes without spending quota
 again on the identifiers it has already retrieved.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">ab</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/scopus_abstract.html">scopus_abstract</a></span><span class="op">(</span></span>
+<code class="sourceCode R"><span><span class="co"># `recs` is a set of records you have fetched</span></span>
+<span><span class="va">dois</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/scopus_extract_dois.html">scopus_extract_dois</a></span><span class="op">(</span><span class="va">recs</span><span class="op">)</span></span>
+<span><span class="va">ab</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/scopus_abstract.html">scopus_abstract</a></span><span class="op">(</span></span>
 <span>  <span class="va">dois</span>, view <span class="op">=</span> <span class="st">"FULL"</span>, include <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"references"</span>, <span class="st">"keywords"</span><span class="op">)</span>,</span>
 <span>  cache_dir <span class="op">=</span> <span class="st">"abstract-cache"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -305,7 +307,7 @@ the index both stay.</p>
 <p>Counting every unordered pair of keywords within each document gives
 the co-occurrence table the article opened on, and base R is enough for
 it. Author keywords are one of the fields that cannot be included with
-the package, so the corpus below replaces them with terms from each
+the package, so the table below replaces them with terms from each
 bundled record’s own title. It keeps a fixed vocabulary of terms and
 records those a title mentions. That is a cruder signal than an author
 keyword list, but the counting is identical and it runs over 138
@@ -313,7 +315,7 @@ published titles.</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">vocabulary</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"graphene"</span>, <span class="st">"supercapacitor"</span>, <span class="st">"electrode"</span>, <span class="st">"energy storage"</span>,</span>
 <span>                <span class="st">"flexible"</span>, <span class="st">"electrochemical"</span><span class="op">)</span></span>
-<span><span class="va">corpus</span> <span class="op">&lt;-</span> <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
+<span><span class="va">title_terms</span> <span class="op">&lt;-</span> <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
 <span>  id <span class="op">=</span> <span class="va">example_records</span><span class="op">$</span><span class="va">doi</span>,</span>
 <span>  title <span class="op">=</span> <span class="va">example_records</span><span class="op">$</span><span class="va">title</span>,</span>
 <span>  year <span class="op">=</span> <span class="va">example_records</span><span class="op">$</span><span class="va">year</span>,</span>
@@ -321,7 +323,7 @@ published titles.</p>
 <span>    <span class="va">vocabulary</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">vocabulary</span>, <span class="va">grepl</span>, <span class="fu"><a href="https://rdrr.io/r/base/logical.html" class="external-link">logical</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span>, x <span class="op">=</span> <span class="va">title</span>, fixed <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">]</span></span>
 <span>  <span class="op">}</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
-<span><span class="va">several</span> <span class="op">&lt;-</span> <span class="va">corpus</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/lengths.html" class="external-link">lengths</a></span><span class="op">(</span><span class="va">corpus</span><span class="op">$</span><span class="va">keywords</span><span class="op">)</span> <span class="op">&gt;</span> <span class="fl">1L</span>, <span class="op">]</span></span>
+<span><span class="va">several</span> <span class="op">&lt;-</span> <span class="va">title_terms</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/lengths.html" class="external-link">lengths</a></span><span class="op">(</span><span class="va">title_terms</span><span class="op">$</span><span class="va">keywords</span><span class="op">)</span> <span class="op">&gt;</span> <span class="fl">1L</span>, <span class="op">]</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  title <span class="op">=</span> <span class="va">several</span><span class="op">$</span><span class="va">title</span>,</span>
 <span>  keywords <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">several</span><span class="op">$</span><span class="va">keywords</span>, <span class="va">paste</span>, <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span>, collapse <span class="op">=</span> <span class="st">"; "</span><span class="op">)</span></span>
@@ -357,7 +359,7 @@ Supercapacitors</td>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Each unordered pair once per document, sorted in byte order, so the pairs and</span></span>
 <span><span class="co"># the order of tied counts do not depend on the locale.</span></span>
-<span><span class="va">pairs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">corpus</span><span class="op">$</span><span class="va">keywords</span>, <span class="kw">function</span><span class="op">(</span><span class="va">keywords</span><span class="op">)</span> <span class="op">{</span></span>
+<span><span class="va">pairs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">title_terms</span><span class="op">$</span><span class="va">keywords</span>, <span class="kw">function</span><span class="op">(</span><span class="va">keywords</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">keywords</span><span class="op">)</span> <span class="op">&lt;</span> <span class="fl">2L</span><span class="op">)</span> <span class="kw"><a href="https://rdrr.io/r/base/function.html" class="external-link">return</a></span><span class="op">(</span><span class="cn">NULL</span><span class="op">)</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu">utils</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/utils/combn.html" class="external-link">combn</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sort.html" class="external-link">sort</a></span><span class="op">(</span><span class="va">keywords</span>, method <span class="op">=</span> <span class="st">"radix"</span><span class="op">)</span>, <span class="fl">2L</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span>

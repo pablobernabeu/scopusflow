@@ -6,7 +6,8 @@ set into a BibTeX or RIS string, the interchange formats that reference
 managers (Zotero, EndNote, Mendeley) and LaTeX bibliographies import.
 Each record becomes one entry, with its authors split out and the
 'Scopus' identifier kept as a note. BibTeX citation keys are made unique
-within the export, and special characters are escaped.
+within the export, and special characters are escaped in every BibTeX
+field but the DOI.
 
 ## Usage
 
@@ -26,9 +27,9 @@ as_ris(x, file = NULL)
 
 - file:
 
-  Optional path to write to. With the default `NULL`, the formatted
-  string is returned. With a path, it is written there and returned
-  invisibly. Nothing is written unless a path is given.
+  Optional non-empty path to write to. With the default `NULL`, the
+  formatted string is returned. With a path, it is written there and
+  returned invisibly. Nothing is written unless a path is given.
 
 ## Value
 
@@ -72,6 +73,13 @@ under `COMPLETE`, and names given first are written as they stand. The
 `authors` column itself and the citation keys are unchanged. In a BibTeX
 title, every word with a capital after its first letter is braced
 (`{DNA}`, `{CRISPR-Cas9}`), so bibliography styles cannot lower-case it.
+A name that holds the word 'and', as a group's can, is braced whole, so
+that BibTeX does not read it as two authors.
+
+The BibTeX `doi` field holds the DOI as it stands, since biblatex and
+the styles that link a DOI print the field literally. A style that
+prints it as plain text needs the `url` or `hyperref` package for a DOI
+with an underscore.
 
 An RIS entry gives the source title under `T2`, the tag 'Scopus' itself
 uses and reference managers read as the publication title, records the

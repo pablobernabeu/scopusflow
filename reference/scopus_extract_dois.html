@@ -96,10 +96,11 @@ written.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Normalisation trims surrounding whitespace and strips common resolver
-prefixes (<code>https://doi.org/</code>, <code>http://dx.doi.org/</code>, <code>doi:</code>) so that the same
-article is counted once even when its DOI is formatted differently in two
-records. Because DOIs are case-insensitive, comparison and deduplication
+    <p>Normalisation trims surrounding whitespace, the no-break space included, and
+strips common resolver prefixes (<code>https://doi.org/</code>, <code>http://dx.doi.org/</code>,
+<code>doi:</code>), also where one follows another (<code>doi: https://doi.org/</code>), so that
+the same article is counted once even when its DOI is formatted differently
+in two records. Because DOIs are case-insensitive, comparison and deduplication
 ignore case, while the output keeps the original casing.</p>
     </div>
     <div class="section level2">

@@ -61,14 +61,24 @@ cannot supply it, as a set read back from a `.csv` file cannot, since a
 value drawn from the other inputs alone would misreport the set. The
 merge itself is recorded in the `combined` attribute, a list of `n_in`
 (records supplied), `n_out` (records kept), `n_removed`, `deduplicated`,
-`rule` (the rule applied, `NA` when none was) and `doi_conflicts` (how
-many DOIs records with different identifiers share, `NA` when no rule
-was applied). It is what lets
+`rule` (the rule applied, `NA` when none was), `doi_conflicts` (how many
+DOIs records with different identifiers share, `NA` when no rule was
+applied), `shared_dois` (those DOIs) and `filtered` (whether records had
+been taken out of an input since it was retrieved or merged). It is what
+lets
 [`scopus_search_report()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_search_report.md)
 state how many duplicates were removed and how, so the PRISMA-S item is
 answered.
 
 ## Details
+
+Merging in steps gives the counts of one merge. An input that is itself
+a merged set counts in `n_in` with the records that were supplied to it,
+so the duplicates removed earlier are in `n_removed` too, and `rule`
+lists every rule applied, in order, ending in `NA` where the last merge
+kept every row. This holds for a set as it was merged. Where records
+have been taken out of a set since, by a filter for example, only the
+records it still holds are counted, and `filtered` is `TRUE`.
 
 De-duplication compares DOIs as
 [`scopus_extract_dois()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_extract_dois.md)

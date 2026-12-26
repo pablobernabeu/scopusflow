@@ -96,7 +96,8 @@ comparison (for example <code>"language learning"</code>).</p></dd>
 reference (for example <code>c("effect size", "Bayesian")</code>). Each is joined to
 the reference as <code>(reference) AND (term)</code>, after <code>field</code> has wrapped each
 side. A reference containing OR or AND NOT therefore keeps its meaning, and
-every comparison set is a subset of the reference.</p></dd>
+every comparison set is a subset of the reference. The reference and the
+terms are trimmed of white space first, as <code><a href="scopus_query.html">scopus_query()</a></code> trims its terms.</p></dd>
 
 
 <dt id="arg-years">years<a class="anchor" aria-label="anchor" href="#arg-years"></a></dt>
@@ -127,13 +128,16 @@ query (see <code><a href="scopus_plan.html">scopus_plan()</a></code>).</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A tibble of class <code>scopus_comparison</code> with the columns <code>query</code> (the
 full query used), <code>query_type</code> (<code>"reference"</code> or <code>"comparison"</code>),
-<code>abridged_query</code> (the topic label for plotting), <code>year</code>, <code>n</code> (records that
-year, as a double, so that very large counts are exact), <code>reference_n</code>
-(reference records that year, likewise a double), <code>comparison_percentage</code>
-(<code>100 * n / reference_n</code>, or <code>NA</code> when <code>reference_n</code> is 0) and
+<code>abridged_query</code> (the reference or the term as given, trimmed, which labels
+the topic in the plot), <code>year</code>, <code>n</code> (records that year, as a double, so that
+very large counts are exact, or <code>NA</code>, with a warning, when the response
+omits the total), <code>reference_n</code> (reference records that year, likewise a
+double), <code>comparison_percentage</code> (<code>100 * n / reference_n</code>, or <code>NA</code> when
+<code>reference_n</code> is 0 or either count is <code>NA</code>) and
 <code>average_comparison_percentage</code> (the same ratio computed on period totals,
 over the years where both counts are available). Comparison rows are sorted
-by descending average percentage.</p>
+by descending average percentage, with ties broken by <code>abridged_query</code> in
+byte order.</p>
     </div>
     <div class="section level2">
     <h2 id="api-access">API access<a class="anchor" aria-label="anchor" href="#api-access"></a></h2>

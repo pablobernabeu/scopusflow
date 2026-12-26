@@ -131,6 +131,8 @@ on the identifiers it has already retrieved.
 
 ``` r
 
+# `recs` is a set of records you have fetched
+dois <- scopus_extract_dois(recs)
 ab <- scopus_abstract(
   dois, view = "FULL", include = c("references", "keywords"),
   cache_dir = "abstract-cache"
@@ -207,7 +209,7 @@ corpus <- scopus_corpus(recs, view = "FULL", keywords = "both")
 Counting every unordered pair of keywords within each document gives the
 co-occurrence table the article opened on, and base R is enough for it.
 Author keywords are one of the fields that cannot be included with the
-package, so the corpus below replaces them with terms from each bundled
+package, so the table below replaces them with terms from each bundled
 record’s own title. It keeps a fixed vocabulary of terms and records
 those a title mentions. That is a cruder signal than an author keyword
 list, but the counting is identical and it runs over 138 published
@@ -217,7 +219,7 @@ titles.
 
 vocabulary <- c("graphene", "supercapacitor", "electrode", "energy storage",
                 "flexible", "electrochemical")
-corpus <- tibble::tibble(
+title_terms <- tibble::tibble(
   id = example_records$doi,
   title = example_records$title,
   year = example_records$year,
@@ -225,7 +227,7 @@ corpus <- tibble::tibble(
     vocabulary[vapply(vocabulary, grepl, logical(1), x = title, fixed = TRUE)]
   })
 )
-several <- corpus[lengths(corpus$keywords) > 1L, ]
+several <- title_terms[lengths(title_terms$keywords) > 1L, ]
 head(data.frame(
   title = several$title,
   keywords = vapply(several$keywords, paste, character(1), collapse = "; ")
@@ -242,7 +244,7 @@ head(data.frame(
 
 # Each unordered pair once per document, sorted in byte order, so the pairs and
 # the order of tied counts do not depend on the locale.
-pairs <- do.call(rbind, lapply(corpus$keywords, function(keywords) {
+pairs <- do.call(rbind, lapply(title_terms$keywords, function(keywords) {
   if (length(keywords) < 2L) return(NULL)
   t(utils::combn(sort(keywords, method = "radix"), 2L))
 }))

@@ -45,6 +45,11 @@ from the recorded time alone, never from the clock of the session
 drawing the figure, so a trend that records none, such as one tallied by
 hand, is drawn without it.
 
+A year whose count is missing, which
+[`scopus_trend()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_trend.md)
+records as `NA`, leaves a gap in the line and in the area, and the
+caption names it.
+
 ## See also
 
 [`scopus_trend()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_trend.md)

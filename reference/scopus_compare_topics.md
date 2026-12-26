@@ -34,7 +34,10 @@ scopus_compare_topics(
   example `c("effect size", "Bayesian")`). Each is joined to the
   reference as `(reference) AND (term)`, after `field` has wrapped each
   side. A reference containing OR or AND NOT therefore keeps its
-  meaning, and every comparison set is a subset of the reference.
+  meaning, and every comparison set is a subset of the reference. The
+  reference and the terms are trimmed of white space first, as
+  [`scopus_query()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_query.md)
+  trims its terms.
 
 - years:
 
@@ -67,13 +70,16 @@ scopus_compare_topics(
 
 A tibble of class `scopus_comparison` with the columns `query` (the full
 query used), `query_type` (`"reference"` or `"comparison"`),
-`abridged_query` (the topic label for plotting), `year`, `n` (records
-that year, as a double, so that very large counts are exact),
-`reference_n` (reference records that year, likewise a double),
-`comparison_percentage` (`100 * n / reference_n`, or `NA` when
-`reference_n` is 0) and `average_comparison_percentage` (the same ratio
+`abridged_query` (the reference or the term as given, trimmed, which
+labels the topic in the plot), `year`, `n` (records that year, as a
+double, so that very large counts are exact, or `NA`, with a warning,
+when the response omits the total), `reference_n` (reference records
+that year, likewise a double), `comparison_percentage`
+(`100 * n / reference_n`, or `NA` when `reference_n` is 0 or either
+count is `NA`) and `average_comparison_percentage` (the same ratio
 computed on period totals, over the years where both counts are
-available). Comparison rows are sorted by descending average percentage.
+available). Comparison rows are sorted by descending average percentage,
+with ties broken by `abridged_query` in byte order.
 
 ## API access
 

@@ -21,6 +21,170 @@
   and the plans-and-quota article record the installed version of
   scopusflow, where they recorded 0.3.0. The app article’s picture of
   the script shows 0.5.0 and the new demo note.
+- The keywords-and-references article keeps the corpus it retrieves
+  under its own name, where a later chunk replaced it and
+  [`write_scopus_corpus()`](https://pablobernabeu.github.io/scopusflow/reference/write_scopus_corpus.md)
+  then failed for a reader who ran the article in order.
+
+### Fixes
+
+- [`scopus_search_report()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_search_report.md)
+  gives the records retrieved and the records in the set apart. A
+  complete harvest that had since been filtered was called incomplete,
+  in the methods paragraph too, and the rows left were given as the
+  records identified from ‘Scopus’. After a de-duplicated merge, item 15
+  and the paragraph gave the rows kept as the records retrieved. Re-run
+  a record made from a filtered or de-duplicated set.
+- [`scopus_combine()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_combine.md)
+  counts the duplicates that earlier merges removed when it is given a
+  set that is itself merged. The search record of a cumulative set built
+  in steps gave too few records identified and too few duplicates
+  removed, and after a last merge without `dedupe` it said that none had
+  been. `rule` then lists every rule applied, and `shared_dois` and
+  `filtered` are new in the `combined` attribute.
+- [`read_scopus_records()`](https://pablobernabeu.github.io/scopusflow/reference/write_scopus_records.md)
+  refuses a `.csv` file with none of the record columns, such as one
+  separated by semicolons, and names the columns it found. It returned
+  records with every field missing. A file with some of the columns and
+  no rows now reads.
+- [`read_scopus_records()`](https://pablobernabeu.github.io/scopusflow/reference/write_scopus_records.md)
+  keeps a column you added to a record set, which it dropped from a
+  `.csv` file without a message.
+- [`as_bibtex()`](https://pablobernabeu.github.io/scopusflow/reference/as_bibtex.md)
+  writes a DOI as it stands, where it escaped underscores and biblatex
+  printed a wrong DOI. Export the records again if a `.bib` file made by
+  an earlier release has such a DOI.
+- [`as_bibtex()`](https://pablobernabeu.github.io/scopusflow/reference/as_bibtex.md)
+  gives a valid entry for a title or abstract with an unpaired brace,
+  where BibTeX lost the fields after it and biber stopped. It braces a
+  group’s name that holds the word ‘and’, where BibTeX read two authors,
+  and gives every entry its own citation key, where records without a
+  year could share one and BibTeX dropped the second.
+- [`as_bibtex()`](https://pablobernabeu.github.io/scopusflow/reference/as_bibtex.md)
+  and
+  [`as_ris()`](https://pablobernabeu.github.io/scopusflow/reference/as_bibtex.md)
+  refuse `file = ""`, where they returned as if a file had been written.
+- [`scopus_extract_dois()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_extract_dois.md),
+  both diffs,
+  [`scopus_combine()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_combine.md)
+  and the corpus writer clean a DOI such as
+  `doi: https://doi.org/10.1/a`, and a no-break space around a DOI or an
+  identifier, where each counted as another record.
+- [`scopus_extract_dois()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_extract_dois.md)
+  and
+  [`scopus_diff_dois()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_diff_dois.md)
+  name the columns of a data frame without a `doi` column, where the
+  error did not say what was missing.
+- [`as_bibliometrix()`](https://pablobernabeu.github.io/scopusflow/reference/as_bibliometrix.md)
+  accepts a set without records, where it stopped with an error.
+- [`scopus_corpus()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_corpus.md)
+  drops a record with a blank identifier and warns, where one stopped
+  the whole corpus.
+- [`summary()`](https://rdrr.io/r/base/summary.html) breaks a tie
+  between the most frequent sources as
+  [`scopus_top()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_top.md)
+  does, where the answer depended on the locale.
+- [`run_app()`](https://pablobernabeu.github.io/scopusflow/reference/run_app.md)
+  says that a harvest may be incomplete, and why, when a cell holds
+  fewer records than the API reports for it, where it announced a plain
+  success. A note in the Retrieval panel stays while the records are on
+  screen. The live terminal prints each warning as it is raised, where
+  it gave only their number once there were more than ten.
+- The harvest in
+  [`run_app()`](https://pablobernabeu.github.io/scopusflow/reference/run_app.md)
+  sends an institutional token set as the `scopusflow.inst_token` option
+  and keeps the timeout and retry options, where only the size check and
+  the comparison did.
+- The script that
+  [`run_app()`](https://pablobernabeu.github.io/scopusflow/reference/run_app.md)
+  writes saves the comparison’s counts to `scopus-comparison.csv` and
+  draws each plot only where ggplot2 is installed and there is something
+  to draw, where it stopped with an error.
+- [`scopus_fetch_plan()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_fetch_plan.md)
+  repeats the warning about a cell with fewer records than the API
+  reported when it serves that cell from its checkpoint, and names the
+  file to delete to fetch it again, where it served the cell without a
+  word.
+  [`scopus_abstract()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_abstract.md)
+  does the same for a short reference list, and warns when a document
+  reports references and returns none.
+- [`scopus_fetch()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_fetch.md)
+  and
+  [`scopus_fetch_plan()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_fetch_plan.md)
+  warn that more records may exist when a search without a reported
+  total stops at the 5000-record ceiling, where they stopped without a
+  warning.
+- [`scopus_records()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_records.md)
+  refuses a data frame, where it read one record per column. It reads a
+  lone entry sent as a bare object, a reply without entries and a cover
+  date sent as a list, where it gave blank rows or no date.
+- [`scopus_fetch_plan()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_fetch_plan.md)
+  and
+  [`scopus_abstract()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_abstract.md)
+  resume from their checkpoints when the query or the identifiers carry
+  names, where they fetched every cell or document again.
+- [`scopus_plan()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_plan.md),
+  [`scopus_fetch()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_fetch.md),
+  [`scopus_count()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_count.md)
+  and
+  [`scopus_trend()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_trend.md)
+  give a `scopus_error_bad_input` for an infinite or very large year or
+  page size, where they stopped on an untyped error.
+- [`plot_scopus_comparison()`](https://pablobernabeu.github.io/scopusflow/reference/plot_scopus_comparison.md)
+  names every topic: beside its point in a single-year comparison, where
+  the names fell off the page, and at its own last year, where a topic
+  that ended early had no name.
+- [`plot_scopus_comparison()`](https://pablobernabeu.github.io/scopusflow/reference/plot_scopus_comparison.md)
+  fits the legend of more than eight topics to the page, wraps long
+  names and a long reference, and keeps its caption on the page, where
+  each could be cut off.
+  [`plot_scopus_top()`](https://pablobernabeu.github.io/scopusflow/reference/plot_scopus_top.md)
+  and
+  [`plot_scopus_intersections()`](https://pablobernabeu.github.io/scopusflow/reference/plot_scopus_intersections.md)
+  wrap long row names.
+- [`plot_scopus_comparison()`](https://pablobernabeu.github.io/scopusflow/reference/plot_scopus_comparison.md)
+  tells a missing count from a year without reference records in its
+  caption, and
+  [`scopus_compare_topics()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_compare_topics.md)
+  warns when a response gives no total, where it recorded `NA` in
+  silence.
+- [`plot_scopus_trend()`](https://pablobernabeu.github.io/scopusflow/reference/plot_scopus_trend.md)
+  leaves a gap in its area for a year without a count and names the year
+  in the caption, where it shaded a value between the neighbouring
+  years. It marks whole counts only, as does `autoplot()` of a record
+  set.
+- [`scopus_compare_topics()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_compare_topics.md)
+  and
+  [`scopus_intersections()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_intersections.md)
+  trim a no-break space from their terms, where ‘carbon’ followed by one
+  became a topic of its own.
+  [`scopus_abstract()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_abstract.md)
+  and the field tags are trimmed in the same way.
+- [`scopus_compare_topics()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_compare_topics.md)
+  breaks ties in byte order, where the order of the rows and the colours
+  of the figure followed the locale.
+- A query or a title in which a zero-width character stands as a word of
+  its own no longer stops
+  [`run_app()`](https://pablobernabeu.github.io/scopusflow/reference/run_app.md),
+  `verbose = TRUE` or a print method with an internal error at a console
+  with colour.
+- A warning or a progress line that repeats a term, a concept or an
+  identifier with a zero-width character no longer stops
+  [`scopus_compare_topics()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_compare_topics.md),
+  [`scopus_intersections()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_intersections.md)
+  or
+  [`scopus_abstract()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_abstract.md)
+  at a console with colour.
+- [`scopus_compare_topics()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_compare_topics.md)
+  takes a reference from a named vector without a warning about row
+  names, and a record set without its `query` column prints without one.
+- [`read_scopus_records()`](https://pablobernabeu.github.io/scopusflow/reference/write_scopus_records.md)
+  finds the first column of a `.csv` file saved with a byte-order mark,
+  as Excel saves one, in a session whose locale is not UTF-8, where the
+  column was read as missing.
+- `autoplot()` of a record set says in its caption when records have
+  been taken out of the set, since a year that was filtered out is drawn
+  as zero.
 
 ## scopusflow 0.5.0
 

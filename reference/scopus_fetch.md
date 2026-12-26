@@ -38,8 +38,9 @@ scopus_fetch(
   available records up to the API ceiling. With the default offset-based
   paging, the 'Scopus' Search API refuses offsets of 5000 or more, so a
   single query yields at most 5000 records. One that matches more, with
-  `max_results` above 5000, gives a `scopus_warning_capped` warning. Set
-  `cursor = TRUE`, or partition the search by year with
+  `max_results` above 5000, gives a `scopus_warning_capped` warning, and
+  so does one that reaches 5000 records when the response gave no total.
+  Set `cursor = TRUE`, or partition the search by year with
   [`scopus_plan()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_plan.md),
   to go beyond that.
 
@@ -137,7 +138,9 @@ so the search record can say whether the retrieval stopped at it. `plan`
 is the one-cell plan the call ran,
 `scopus_plan(query, years, field, view, page_size, partition = "none")`,
 so the search record states the field tag and the year limit the request
-carried. These attributes survive a `.rds` round trip through
+carried, and `cell_totals` holds what that cell retrieved, as in
+[`scopus_fetch_plan()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_fetch_plan.md).
+These attributes survive a `.rds` round trip through
 [`write_scopus_records()`](https://pablobernabeu.github.io/scopusflow/reference/write_scopus_records.md)
 but not a `.csv` one, which carries columns only. A retrieval that comes
 back with fewer records than the API reported warns with a

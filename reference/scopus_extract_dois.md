@@ -39,11 +39,13 @@ written.
 
 ## Details
 
-Normalisation trims surrounding whitespace and strips common resolver
-prefixes (`https://doi.org/`, `http://dx.doi.org/`, `doi:`) so that the
-same article is counted once even when its DOI is formatted differently
-in two records. Because DOIs are case-insensitive, comparison and
-deduplication ignore case, while the output keeps the original casing.
+Normalisation trims surrounding whitespace, the no-break space included,
+and strips common resolver prefixes (`https://doi.org/`,
+`http://dx.doi.org/`, `doi:`), also where one follows another
+(`doi: https://doi.org/`), so that the same article is counted once even
+when its DOI is formatted differently in two records. Because DOIs are
+case-insensitive, comparison and deduplication ignore case, while the
+output keeps the original casing.
 
 ## See also
 

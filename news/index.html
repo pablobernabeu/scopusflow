@@ -61,6 +61,68 @@
 <h3 id="documentation-development-version">Documentation<a class="anchor" aria-label="anchor" href="#documentation-development-version"></a></h3>
 <ul><li>The README, the app article and the app’s source say that the API key goes only to Elsevier’s API, where they said that it never leaves the machine.</li>
 <li>The example of <code><a href="../reference/scopus_search_report.html">scopus_search_report()</a></code> and the plans-and-quota article record the installed version of scopusflow, where they recorded 0.3.0. The app article’s picture of the script shows 0.5.0 and the new demo note.</li>
+<li>The keywords-and-references article keeps the corpus it retrieves under its own name, where a later chunk replaced it and <code><a href="../reference/write_scopus_corpus.html">write_scopus_corpus()</a></code> then failed for a reader who ran the article in order.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="fixes-development-version">Fixes<a class="anchor" aria-label="anchor" href="#fixes-development-version"></a></h3>
+<ul><li>
+<code><a href="../reference/scopus_search_report.html">scopus_search_report()</a></code> gives the records retrieved and the records in the set apart. A complete harvest that had since been filtered was called incomplete, in the methods paragraph too, and the rows left were given as the records identified from ‘Scopus’. After a de-duplicated merge, item 15 and the paragraph gave the rows kept as the records retrieved. Re-run a record made from a filtered or de-duplicated set.</li>
+<li>
+<code><a href="../reference/scopus_combine.html">scopus_combine()</a></code> counts the duplicates that earlier merges removed when it is given a set that is itself merged. The search record of a cumulative set built in steps gave too few records identified and too few duplicates removed, and after a last merge without <code>dedupe</code> it said that none had been. <code>rule</code> then lists every rule applied, and <code>shared_dois</code> and <code>filtered</code> are new in the <code>combined</code> attribute.</li>
+<li>
+<code><a href="../reference/write_scopus_records.html">read_scopus_records()</a></code> refuses a <code>.csv</code> file with none of the record columns, such as one separated by semicolons, and names the columns it found. It returned records with every field missing. A file with some of the columns and no rows now reads.</li>
+<li>
+<code><a href="../reference/write_scopus_records.html">read_scopus_records()</a></code> keeps a column you added to a record set, which it dropped from a <code>.csv</code> file without a message.</li>
+<li>
+<code><a href="../reference/as_bibtex.html">as_bibtex()</a></code> writes a DOI as it stands, where it escaped underscores and biblatex printed a wrong DOI. Export the records again if a <code>.bib</code> file made by an earlier release has such a DOI.</li>
+<li>
+<code><a href="../reference/as_bibtex.html">as_bibtex()</a></code> gives a valid entry for a title or abstract with an unpaired brace, where BibTeX lost the fields after it and biber stopped. It braces a group’s name that holds the word ‘and’, where BibTeX read two authors, and gives every entry its own citation key, where records without a year could share one and BibTeX dropped the second.</li>
+<li>
+<code><a href="../reference/as_bibtex.html">as_bibtex()</a></code> and <code><a href="../reference/as_bibtex.html">as_ris()</a></code> refuse <code>file = ""</code>, where they returned as if a file had been written.</li>
+<li>
+<code><a href="../reference/scopus_extract_dois.html">scopus_extract_dois()</a></code>, both diffs, <code><a href="../reference/scopus_combine.html">scopus_combine()</a></code> and the corpus writer clean a DOI such as <code>doi: https://doi.org/10.1/a</code>, and a no-break space around a DOI or an identifier, where each counted as another record.</li>
+<li>
+<code><a href="../reference/scopus_extract_dois.html">scopus_extract_dois()</a></code> and <code><a href="../reference/scopus_diff_dois.html">scopus_diff_dois()</a></code> name the columns of a data frame without a <code>doi</code> column, where the error did not say what was missing.</li>
+<li>
+<code><a href="../reference/as_bibliometrix.html">as_bibliometrix()</a></code> accepts a set without records, where it stopped with an error.</li>
+<li>
+<code><a href="../reference/scopus_corpus.html">scopus_corpus()</a></code> drops a record with a blank identifier and warns, where one stopped the whole corpus.</li>
+<li>
+<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> breaks a tie between the most frequent sources as <code><a href="../reference/scopus_top.html">scopus_top()</a></code> does, where the answer depended on the locale.</li>
+<li>
+<code><a href="../reference/run_app.html">run_app()</a></code> says that a harvest may be incomplete, and why, when a cell holds fewer records than the API reports for it, where it announced a plain success. A note in the Retrieval panel stays while the records are on screen. The live terminal prints each warning as it is raised, where it gave only their number once there were more than ten.</li>
+<li>The harvest in <code><a href="../reference/run_app.html">run_app()</a></code> sends an institutional token set as the <code>scopusflow.inst_token</code> option and keeps the timeout and retry options, where only the size check and the comparison did.</li>
+<li>The script that <code><a href="../reference/run_app.html">run_app()</a></code> writes saves the comparison’s counts to <code>scopus-comparison.csv</code> and draws each plot only where ggplot2 is installed and there is something to draw, where it stopped with an error.</li>
+<li>
+<code><a href="../reference/scopus_fetch_plan.html">scopus_fetch_plan()</a></code> repeats the warning about a cell with fewer records than the API reported when it serves that cell from its checkpoint, and names the file to delete to fetch it again, where it served the cell without a word. <code><a href="../reference/scopus_abstract.html">scopus_abstract()</a></code> does the same for a short reference list, and warns when a document reports references and returns none.</li>
+<li>
+<code><a href="../reference/scopus_fetch.html">scopus_fetch()</a></code> and <code><a href="../reference/scopus_fetch_plan.html">scopus_fetch_plan()</a></code> warn that more records may exist when a search without a reported total stops at the 5000-record ceiling, where they stopped without a warning.</li>
+<li>
+<code><a href="../reference/scopus_records.html">scopus_records()</a></code> refuses a data frame, where it read one record per column. It reads a lone entry sent as a bare object, a reply without entries and a cover date sent as a list, where it gave blank rows or no date.</li>
+<li>
+<code><a href="../reference/scopus_fetch_plan.html">scopus_fetch_plan()</a></code> and <code><a href="../reference/scopus_abstract.html">scopus_abstract()</a></code> resume from their checkpoints when the query or the identifiers carry names, where they fetched every cell or document again.</li>
+<li>
+<code><a href="../reference/scopus_plan.html">scopus_plan()</a></code>, <code><a href="../reference/scopus_fetch.html">scopus_fetch()</a></code>, <code><a href="../reference/scopus_count.html">scopus_count()</a></code> and <code><a href="../reference/scopus_trend.html">scopus_trend()</a></code> give a <code>scopus_error_bad_input</code> for an infinite or very large year or page size, where they stopped on an untyped error.</li>
+<li>
+<code><a href="../reference/plot_scopus_comparison.html">plot_scopus_comparison()</a></code> names every topic: beside its point in a single-year comparison, where the names fell off the page, and at its own last year, where a topic that ended early had no name.</li>
+<li>
+<code><a href="../reference/plot_scopus_comparison.html">plot_scopus_comparison()</a></code> fits the legend of more than eight topics to the page, wraps long names and a long reference, and keeps its caption on the page, where each could be cut off. <code><a href="../reference/plot_scopus_top.html">plot_scopus_top()</a></code> and <code><a href="../reference/plot_scopus_intersections.html">plot_scopus_intersections()</a></code> wrap long row names.</li>
+<li>
+<code><a href="../reference/plot_scopus_comparison.html">plot_scopus_comparison()</a></code> tells a missing count from a year without reference records in its caption, and <code><a href="../reference/scopus_compare_topics.html">scopus_compare_topics()</a></code> warns when a response gives no total, where it recorded <code>NA</code> in silence.</li>
+<li>
+<code><a href="../reference/plot_scopus_trend.html">plot_scopus_trend()</a></code> leaves a gap in its area for a year without a count and names the year in the caption, where it shaded a value between the neighbouring years. It marks whole counts only, as does <code>autoplot()</code> of a record set.</li>
+<li>
+<code><a href="../reference/scopus_compare_topics.html">scopus_compare_topics()</a></code> and <code><a href="../reference/scopus_intersections.html">scopus_intersections()</a></code> trim a no-break space from their terms, where ‘carbon’ followed by one became a topic of its own. <code><a href="../reference/scopus_abstract.html">scopus_abstract()</a></code> and the field tags are trimmed in the same way.</li>
+<li>
+<code><a href="../reference/scopus_compare_topics.html">scopus_compare_topics()</a></code> breaks ties in byte order, where the order of the rows and the colours of the figure followed the locale.</li>
+<li>A query or a title in which a zero-width character stands as a word of its own no longer stops <code><a href="../reference/run_app.html">run_app()</a></code>, <code>verbose = TRUE</code> or a print method with an internal error at a console with colour.</li>
+<li>A warning or a progress line that repeats a term, a concept or an identifier with a zero-width character no longer stops <code><a href="../reference/scopus_compare_topics.html">scopus_compare_topics()</a></code>, <code><a href="../reference/scopus_intersections.html">scopus_intersections()</a></code> or <code><a href="../reference/scopus_abstract.html">scopus_abstract()</a></code> at a console with colour.</li>
+<li>
+<code><a href="../reference/scopus_compare_topics.html">scopus_compare_topics()</a></code> takes a reference from a named vector without a warning about row names, and a record set without its <code>query</code> column prints without one.</li>
+<li>
+<code><a href="../reference/write_scopus_records.html">read_scopus_records()</a></code> finds the first column of a <code>.csv</code> file saved with a byte-order mark, as Excel saves one, in a session whose locale is not UTF-8, where the column was read as missing.</li>
+<li>
+<code>autoplot()</code> of a record set says in its caption when records have been taken out of the set, since a year that was filtered out is drawn as zero.</li>
 </ul></div>
 </div>
     <div class="section level2">

@@ -130,7 +130,13 @@ warning, and the cell's records are kept in the result.</p></dd>
 
 <dt id="arg-resume">resume<a class="anchor" aria-label="anchor" href="#arg-resume"></a></dt>
 <dd><p>Logical. When <code>TRUE</code> and <code>cache_dir</code> is set, a cell whose cache
-file already exists is loaded from disk, sparing a second request.</p></dd>
+file already exists is loaded from disk, sparing a second request. A cell
+that came back short is served from its checkpoint as well, with the
+warning it gave when it was fetched. It is not fetched again unasked,
+since the API's total can stay above what the API returns, and each resume
+would then spend the cell's requests again. The warning names the
+checkpoint to delete to fetch that cell again. <code>resume = FALSE</code> fetches
+every cell again.</p></dd>
 
 
 <dt id="arg-api-key-inst-token">api_key, inst_token<a class="anchor" aria-label="anchor" href="#arg-api-key-inst-token"></a></dt>

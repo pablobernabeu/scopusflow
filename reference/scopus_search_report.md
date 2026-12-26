@@ -75,15 +75,17 @@ is written. Its elements are the fields the record is built from:
 `years`, `years_run` (the years of the cells a stopped harvest ran),
 `cells` (a tibble of `cell`, `limit`, `n_records` and `reported_total`),
 `searched_at` and `searched_until` (the earliest and latest retrieval
-times), `version`, `n_records`, `n_with_doi`, `reported_total`,
+times), `version`, `n_records` (the records in the set), `n_retrieved`
+(the records the search retrieved), `n_with_doi`, `reported_total`,
 `cells_reported` (how many cells reported a total), `stopped_early`,
 `cells_planned`, `cells_run`, `not_run` (the cells a stopped harvest
 never reached), `records_combined`, `duplicates_removed`,
 `deduplicated`, `dedupe_rule` and `doi_conflicts` (the rule
 [`scopus_combine()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_combine.md)
-matched records by, and the DOIs it left shared across identifiers),
-`snippet` and `prisma` (a tibble of `item`, `name`, `source` and
-`note`). A field the objects do not record is `NA`.
+matched records by, or the rules where merges differed, and the DOIs it
+left shared across identifiers), `snippet` and `prisma` (a tibble of
+`item`, `name`, `source` and `note`). A field the objects do not record
+is `NA`.
 
 [`format()`](https://rdrr.io/r/base/format.html) returns a length-one
 character string.
@@ -104,7 +106,12 @@ cells recorded (the `cell_totals` attribute
 [`scopus_fetch_plan()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_fetch_plan.md)
 attaches, or, for a set from a single search, its `total_results`),
 never an inference from the number of rows, and it is given overall only
-when every cell reported one. The duplicates removed are those
+when every cell reported one. The number retrieved is likewise what the
+cells or the merge recorded, so a set can be filtered before it is
+reported. The record then also says how many records the set holds.
+Where records were taken out of a set before it was merged, the number
+retrieved is unrecorded, so merge first and filter afterwards. The
+duplicates removed are those
 [`scopus_combine()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_combine.md)
 recorded removing, matched by the rule it recorded. Where an attribute
 is absent, as it is for a set read back from a `.csv`, for the bundled
