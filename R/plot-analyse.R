@@ -11,13 +11,28 @@ scopus_minimal_theme <- function(base_size = 12, grid = "y") {
     )
 }
 
+# Every year up to twelve, and beyond that round years within the span.
 scopus_year_breaks <- function(years) {
   if (length(years) > 12L) {
     p <- pretty(years)
-    p[p == round(p)]
+    p[p == round(p) & p >= min(years) & p <= max(years)]
   } else {
     years
   }
+}
+
+# The whole numbers among pretty breaks, for an axis of counts. The tolerance
+# keeps a break such as 5 * 0.2, which can miss 1 by a rounding error.
+scopus_whole_breaks <- function(v) {
+  p <- pretty(v)
+  whole <- round(p)
+  whole[abs(p - whole) < 1e-8]
+}
+
+# Breaks for an axis of yearly record counts. The default breaks of an axis that
+# ends below about 20 can fall on halves and quarters.
+scopus_count_breaks <- function(n) {
+  if (any(n >= 20, na.rm = TRUE)) ggplot2::waiver() else scopus_whole_breaks
 }
 
 #' Plot a publication trend
@@ -32,6 +47,9 @@ scopus_year_breaks <- function(years) {
 #' read from the recorded time alone, never from the clock of the session
 #' drawing the figure, so a trend that records none, such as one tallied by
 #' hand, is drawn without it.
+#'
+#' A year whose count is missing, which [scopus_trend()] records as `NA`, leaves
+#' a gap in the line and in the area, and the caption names it.
 #'
 #' @param x A `scopus_trend` object from [scopus_trend()].
 #' @param ... Currently unused, present for S3 consistency.
@@ -62,14 +80,18 @@ plot_scopus_trend <- function(x, ...) {
   }
   caption <- paste(c(
     sprintf("Source: 'Scopus' Search API. Years %d to %d.", min(yrs), max(yrs)),
+    scopus_missing_note(x$year, x$n),
     scopus_incomplete_note(yrs, attr(x, "retrieved_at"))
   ), collapse = "\n")
   ggplot2::ggplot(x, ggplot2::aes(x = .data$year, y = .data$n)) +
-    ggplot2::geom_area(fill = "#31688E", alpha = 0.16) +
+    # A ribbon, since geom_area() draws straight across a year without a count.
+    ggplot2::geom_ribbon(ggplot2::aes(ymin = 0, ymax = .data$n),
+                         fill = "#31688E", alpha = 0.16) +
     ggplot2::geom_line(colour = "#31688E", linewidth = 1) +
     ggplot2::geom_point(colour = "#31688E", size = 1.8, stroke = 0) +
     ggplot2::scale_x_continuous(breaks = scopus_year_breaks(yrs), minor_breaks = NULL) +
     ggplot2::scale_y_continuous(
+      breaks = scopus_count_breaks(x$n),
       labels = function(v) format(v, big.mark = ",", trim = TRUE, scientific = FALSE),
       limits = c(0, NA), expand = ggplot2::expansion(mult = c(0, 0.06))
     ) +
@@ -117,12 +139,10 @@ plot_scopus_top <- function(x, ...) {
     ) +
     # Counts are whole numbers, so fractional axis ticks would be noise.
     ggplot2::scale_x_continuous(
-      breaks = function(v) {
-        p <- pretty(v)
-        p[p == round(p)]
-      },
+      breaks = scopus_whole_breaks,
       expand = ggplot2::expansion(mult = c(0, headroom))
     ) +
+    ggplot2::scale_y_discrete(labels = scopus_row_labels) +
     ggplot2::coord_cartesian(clip = "off") +
     ggplot2::labs(
       x = "Records", y = NULL,
@@ -142,7 +162,9 @@ plot_scopus_top <- function(x, ...) {
 #'   Without a plan, or with one that sent no year limit, the bars run from the
 #'   first year in the records to the last. When a `max_results` cap stopped any
 #'   cell of the retrieval, a caption says that the bars count records
-#'   retrieved, not publications per year. When the years plotted reach the
+#'   retrieved, not publications per year. When records have been taken out of
+#'   the set since it was retrieved, the caption says that a year can show fewer
+#'   than its search found. When the years plotted reach the
 #'   year of the recorded `retrieved_at`, the caption also says that year was
 #'   incomplete when the records were retrieved, as [plot_scopus_trend()] does.
 #' @exportS3Method ggplot2::autoplot
@@ -155,7 +177,8 @@ autoplot.scopus_records <- function(object, ...) {
   p <- ggplot2::ggplot(yc, ggplot2::aes(x = .data$year, y = .data$n)) +
     ggplot2::geom_col(fill = "#31688E", width = 0.8) +
     ggplot2::scale_x_continuous(breaks = scopus_year_breaks(yc$year), minor_breaks = NULL) +
-    ggplot2::scale_y_continuous(limits = c(0, NA),
+    ggplot2::scale_y_continuous(breaks = scopus_count_breaks(yc$n),
+                                limits = c(0, NA),
                                 expand = ggplot2::expansion(mult = c(0, 0.06))) +
     ggplot2::labs(x = NULL, y = "Records", title = "Records by year") +
     scopus_minimal_theme()
@@ -171,6 +194,7 @@ autoplot.scopus_records <- function(object, ...) {
       scopus_report_count(cap$cap)
     )
   }
+  captions <- c(captions, scopus_filtered_note(object))
   # A combined set carries the earliest of its parts' times, since it is only
   # as fresh as its oldest part.
   captions <- c(captions, scopus_incomplete_note(yc$year, attr(object, "retrieved_at")))

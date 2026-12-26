@@ -27,7 +27,8 @@ meaning all available records up to the API ceiling. With the default
 offset-based paging, the 'Scopus' Search API refuses offsets of 5000 or
 more, so a single query yields at most 5000 records. One that matches
 more, with \code{max_results} above 5000, gives a \code{scopus_warning_capped}
-warning. Set \code{cursor = TRUE}, or partition the search by year with
+warning, and so does one that reaches 5000 records when the response gave
+no total. Set \code{cursor = TRUE}, or partition the search by year with
 \code{\link[=scopus_plan]{scopus_plan()}}, to go beyond that.}
 
 \item{view}{Either \code{"STANDARD"} or \code{"COMPLETE"}. \code{COMPLETE} adds an
@@ -93,7 +94,8 @@ when it was given one, so the search record can say whether the
 retrieval stopped at it. \code{plan} is the one-cell plan the call ran,
 \code{scopus_plan(query, years, field, view, page_size, partition = "none")}, so
 the search record states the field tag and the year limit the request
-carried. These attributes survive a \code{.rds} round trip through
+carried, and \code{cell_totals} holds what that cell retrieved, as in
+\code{\link[=scopus_fetch_plan]{scopus_fetch_plan()}}. These attributes survive a \code{.rds} round trip through
 \code{\link[=write_scopus_records]{write_scopus_records()}} but not a \code{.csv} one, which carries columns only.
 A retrieval that comes back with fewer records than the API reported
 warns with a \code{scopus_warning_shortfall}, as each cell of

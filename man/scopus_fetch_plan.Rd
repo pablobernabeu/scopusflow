@@ -56,7 +56,13 @@ same, for example on a full disk, gives a \code{scopus_warning_cache_unwritable}
 warning, and the cell's records are kept in the result.}
 
 \item{resume}{Logical. When \code{TRUE} and \code{cache_dir} is set, a cell whose cache
-file already exists is loaded from disk, sparing a second request.}
+file already exists is loaded from disk, sparing a second request. A cell
+that came back short is served from its checkpoint as well, with the
+warning it gave when it was fetched. It is not fetched again unasked,
+since the API's total can stay above what the API returns, and each resume
+would then spend the cell's requests again. The warning names the
+checkpoint to delete to fetch that cell again. \code{resume = FALSE} fetches
+every cell again.}
 
 \item{api_key, inst_token}{Optional credentials (see \code{\link[=scopus_has_key]{scopus_has_key()}}).}
 

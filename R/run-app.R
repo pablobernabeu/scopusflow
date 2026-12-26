@@ -8,16 +8,39 @@
 # self-contained: it references scopusflow with `::` so the child loads the
 # installed package, forces cli colour, and runs the harvest verbosely so the
 # parent can tail its progress.
+#
+# The value is a list of the records and of the warnings that say they fall
+# short of what the search matched, the harvest's completeness conditions. The
+# other warnings, about a checkpoint or the query's syntax, leave no records
+# missing, so they go to the log alone. `warn = 1` prints each warning as it is
+# raised, where base R holds them back to the end and gives only their number
+# once there are more than ten.
+#
+# The child starts with none of its parent's options, so the parent passes the
+# institutional token it resolved and, in `settings`, the options that shape a
+# request (see app_request_settings()).
 app_fetch_worker <- function(query, years, field, view, partition,
-                             max_results, cache_dir, api_key) {
-  options(cli.num_colors = 256L, cli.default_num_colors = 256L, crayon.enabled = TRUE)
-  plan <- scopusflow::scopus_plan(
-    query, years = years, field = field, view = view, partition = partition
+                             max_results, cache_dir, api_key,
+                             inst_token = NULL, settings = list()) {
+  options(cli.num_colors = 256L, cli.default_num_colors = 256L, crayon.enabled = TRUE,
+          warn = 1L)
+  options(settings)
+  short <- character()
+  keep <- function(w) short <<- c(short, conditionMessage(w))
+  records <- withCallingHandlers(
+    {
+      plan <- scopusflow::scopus_plan(
+        query, years = years, field = field, view = view, partition = partition
+      )
+      scopusflow::scopus_fetch_plan(
+        plan, max_results = max_results, cache_dir = cache_dir,
+        resume = TRUE, api_key = api_key, inst_token = inst_token, verbose = TRUE
+      )
+    },
+    scopus_warning_capped = keep,
+    scopus_warning_shortfall = keep
   )
-  scopusflow::scopus_fetch_plan(
-    plan, max_results = max_results, cache_dir = cache_dir,
-    resume = TRUE, api_key = api_key, verbose = TRUE
-  )
+  list(records = records, warnings = short)
 }
 
 # The demo worker simulates a harvest in a fresh background session: it streams
@@ -118,6 +141,7 @@ app_ui <- function() {
         shiny::uiOutput("size_note"),
         shiny::uiOutput("progress_ui"),
         shiny::uiOutput("cap_note"),
+        shiny::uiOutput("incomplete_note"),
         bslib::accordion(
           open = FALSE,
           bslib::accordion_panel(
@@ -220,7 +244,7 @@ app_server <- function(input, output, session) {
 
   # The key lives only in the session, passed to the worker as an argument.
   api_key <- shiny::reactive({
-    k <- trimws(input$api_key %||% "")
+    k <- scopus_trim(input$api_key %||% "")
     if (nzchar(k)) k else NULL
   })
 
@@ -263,7 +287,7 @@ app_server <- function(input, output, session) {
   # the CSV download and the reproducible script. Duplicates are dropped so a
   # repeated term does not spend a redundant count request or double a legend.
   cmp_terms_value <- shiny::reactive({
-    raw <- trimws(strsplit(input$cmp_terms %||% "", ",", fixed = TRUE)[[1]])
+    raw <- scopus_trim(strsplit(input$cmp_terms %||% "", ",", fixed = TRUE)[[1]])
     unique(raw[nzchar(raw)])
   })
 
@@ -434,7 +458,8 @@ app_server <- function(input, output, session) {
           query = query_value(), years = years_value(),
           field = nzchar_or_null(input$field), view = input$view,
           partition = if (isTRUE(input$use_years)) "year" else "none",
-          max_results = max_value(), cache_dir = cache_dir, api_key = api_key()
+          max_results = max_value(), cache_dir = cache_dir, api_key = api_key(),
+          inst_token = scopus_inst_token(), settings = app_request_settings()
         ),
         stdout = logfile, stderr = "2>&1", supervise = TRUE
       )
@@ -478,10 +503,18 @@ app_server <- function(input, output, session) {
         shiny::showNotification(app_fetch_failure_message(res),
                                 type = "error", duration = NULL)
       } else {
-        rv$records <- res
+        # The demo worker returns its records alone, since a replay has no
+        # total to fall short of.
+        if (is.data.frame(res)) res <- list(records = res, warnings = character())
+        rv$records <- res$records
         rv$status <- "done"
-        shiny::showNotification(sprintf("Retrieved %s records.",
-                                        format(nrow(res), big.mark = ",")), type = "message")
+        notice <- app_fetch_notice(res$records, res$warnings)
+        # A notice of missing records stays until it is closed, as an error's
+        # does.
+        shiny::showNotification(
+          notice$text, type = notice$type,
+          duration = if (identical(notice$type, "warning")) NULL else 5
+        )
       }
     }
   })
@@ -543,6 +576,12 @@ app_server <- function(input, output, session) {
   # screen, where a notification would vanish before the By year tab is read.
   output$cap_note <- shiny::renderUI({
     note <- app_cap_note(records_r())
+    if (is.null(note)) NULL else shiny::div(class = "alert alert-warning py-2", note)
+  })
+
+  # Beside the cap note, for the cells that fell short for any other reason.
+  output$incomplete_note <- shiny::renderUI({
+    note <- app_incomplete_note(records_r())
     if (is.null(note)) NULL else shiny::div(class = "alert alert-warning py-2", note)
   })
 
@@ -897,10 +936,11 @@ nzchar_or_null <- function(x) {
 #' paste a key into the app's key field to query 'Scopus' for real. The app uses
 #' only that key, held in the session, and does not read `SCOPUS_API_KEY` or the
 #' `scopusflow.api_key` option, while the script it writes finds the key as
-#' [scopus_has_key()] describes. The app runs on your own machine. Your API key
-#' goes only to Elsevier's API, with each request, and the requests come from
-#' your own network, which is what the 'Scopus' API expects. It needs the
-#' suggested packages \pkg{shiny}, \pkg{bslib} and \pkg{callr}, and
+#' [scopus_has_key()] describes. An institutional token, for which the app has
+#' no field, is found as described there. The app runs on your own machine.
+#' Your API key goes only to Elsevier's API, with each request, and the requests
+#' come from your own network, which is what the 'Scopus' API expects. It needs
+#' the suggested packages \pkg{shiny}, \pkg{bslib} and \pkg{callr}, and
 #' \pkg{ggplot2} for the plots and \pkg{fansi} for coloured terminal output.
 #'
 #' @param host The address to listen on. Defaults to `"127.0.0.1"`, so the app is

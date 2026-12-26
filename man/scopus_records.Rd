@@ -27,8 +27,10 @@ is_scopus_records(x)
 \item{x}{For \code{scopus_records()}, a parsed \code{search-results} list (the value of
 \code{httr2::resp_body_json(resp)[["search-results"]]}), a bare list of entry
 objects or an existing \code{scopus_records} object, which is returned
-unchanged. For \code{is_scopus_records()}, any object to test. For the
-coercion methods, a \code{scopus_records} object.}
+unchanged. Any other data frame raises a \code{scopus_error_bad_input} error,
+and \code{\link[=read_scopus_records]{read_scopus_records()}} reads a saved record table back. For
+\code{is_scopus_records()}, any object to test. For the coercion methods, a
+\code{scopus_records} object.}
 
 \item{...}{Ignored, for S3 compatibility.}
 
@@ -65,7 +67,9 @@ years with \code{partition = "none"} searches 2015 to 2020 and draws all six.
 Without a plan, or with one that sent no year limit, the bars run from the
 first year in the records to the last. When a \code{max_results} cap stopped any
 cell of the retrieval, a caption says that the bars count records
-retrieved, not publications per year. When the years plotted reach the
+retrieved, not publications per year. When records have been taken out of
+the set since it was retrieved, the caption says that a year can show fewer
+than its search found. When the years plotted reach the
 year of the recorded \code{retrieved_at}, the caption also says that year was
 incomplete when the records were retrieved, as \code{\link[=plot_scopus_trend]{plot_scopus_trend()}} does.
 

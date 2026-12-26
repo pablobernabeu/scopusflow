@@ -31,6 +31,9 @@ of such a figure is a count so far, easily read as a decline. The line is
 read from the recorded time alone, never from the clock of the session
 drawing the figure, so a trend that records none, such as one tallied by
 hand, is drawn without it.
+
+A year whose count is missing, which \code{\link[=scopus_trend]{scopus_trend()}} records as \code{NA}, leaves
+a gap in the line and in the area, and the caption names it.
 }
 \examples{
 \dontshow{if (rlang::is_installed("ggplot2")) withAutoprint(\{ # examplesIf}

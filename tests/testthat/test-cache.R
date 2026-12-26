@@ -59,6 +59,41 @@ test_that("a checkpoint from a different plan is refetched, not served", {
   expect_equal(calls, calls_after)
 })
 
+test_that("a query picked from a named vector resumes from its own checkpoints", {
+  # The name travelled on the plan's query and was lost from the records', so
+  # each resume took the checkpoint for another request's and fetched it again.
+  local_scopus_test_env()
+  cache <- withr::local_tempdir()
+  calls <- 0L
+  httr2::local_mocked_responses(function(req) {
+    calls <<- calls + 1L
+    mock_corpus(total = 1L)(req)
+  })
+  queries <- c(main = "graphene", other = "cobalt")
+  plan <- scopus_plan(queries["main"], years = 2019:2020, partition = "year")
+  expect_null(names(plan$query))
+  expect_null(names(attr(plan, "base_query")))
+  expect_null(names(scopus_trend(queries["main"], years = 2019)$query))
+  calls <- 0L
+  scopus_fetch_plan(plan, cache_dir = cache)
+  expect_equal(calls, 2L)
+  expect_no_warning(scopus_fetch_plan(plan, cache_dir = cache))
+  expect_equal(calls, 2L)
+
+  # A plan saved with the name, and a checkpoint whose manifest kept it, still
+  # match the same query without it.
+  named <- plan
+  named$query <- c(main = "graphene", main = "graphene")
+  expect_no_warning(scopus_fetch_plan(named, cache_dir = cache))
+  for (file in list.files(cache, full.names = TRUE)) {
+    saved <- readRDS(file)
+    names(attr(saved, "cache_meta")$query) <- "main"
+    saveRDS(saved, file)
+  }
+  expect_no_warning(scopus_fetch_plan(plan, cache_dir = cache))
+  expect_equal(calls, 2L)
+})
+
 test_that("a year-partitioned plan does not serve another year's checkpoint", {
   # Every cell of a year-partitioned plan carries the same wrapped query, the
   # year travelling separately as the `date` parameter, so keying checkpoints on
@@ -682,11 +717,13 @@ test_that("an overall total is claimed only when every cell reported one", {
   httr2::local_mocked_responses(function(req) {
     q <- httr2::url_parse(req$url)$query
     if (identical(q$date, "2019")) {
-      return(mock_json_response(list(`search-results` = list(entry = mock_entries(2L)))))
+      entries <- if (identical(q$start, "0")) mock_entries(2L) else list()
+      return(mock_json_response(list(`search-results` = list(entry = entries))))
     }
     mock_corpus(total = 2L)(req)
   })
   recs <- scopus_fetch_plan(scopus_plan("x", years = 2018:2019, partition = "year"))
+  expect_equal(nrow(recs), 4L)
   totals <- attr(recs, "cell_totals")$reported_total
   expect_equal(totals[1], 2)
   expect_true(is.na(totals[2]))
@@ -716,6 +753,84 @@ test_that("a cell shorter than the API reported warns", {
   expect_no_warning(
     scopus_fetch_plan(scopus_plan("x", years = 2019L), max_results = 2)
   )
+})
+
+test_that("a short cell served from its checkpoint warns again, and is not fetched again", {
+  # A checkpoint of 2 records of 10 used to be served as a finished cell,
+  # without a word that eight were missing.
+  local_scopus_test_env()
+  cache <- withr::local_tempdir()
+  calls <- 0L
+  httr2::local_mocked_responses(function(req) {
+    calls <<- calls + 1L
+    start <- httr2::url_parse(req$url)$query$start
+    entries <- if (identical(start, "0")) mock_entries(2L) else {
+      list(list(error = "Result set was empty"))
+    }
+    mock_search_results(entries, total = 10L)
+  })
+  plan <- scopus_plan("x", years = 2019L)
+  first <- expect_warning(scopus_fetch_plan(plan, cache_dir = cache),
+                          class = "scopus_warning_shortfall")
+  expect_no_match(conditionMessage(first), "checkpoint", fixed = TRUE)
+  spent <- calls
+
+  again <- expect_warning(recs <- scopus_fetch_plan(plan, cache_dir = cache),
+                          class = "scopus_warning_shortfall")
+  expect_equal(calls, spent)
+  expect_equal(nrow(recs), 2L)
+  # The same words as when it was fetched, then the file to delete.
+  file <- file.path(cache, "cell-001-2019.rds")
+  expect_identical(
+    conditionMessage(again),
+    paste0(conditionMessage(first), " The cell was served from the checkpoint ", file,
+           ". Delete that file to fetch the cell again.")
+  )
+
+  # A caller who asks for no more than the checkpoint holds has it in full.
+  expect_no_warning(scopus_fetch_plan(plan, max_results = 2, cache_dir = cache))
+  expect_equal(calls, spent)
+
+  # Deleting the file fetches the cell again.
+  unlink(file)
+  httr2::local_mocked_responses(mock_corpus(total = 10L))
+  whole <- expect_no_warning(scopus_fetch_plan(plan, cache_dir = cache))
+  expect_equal(nrow(whole), 10L)
+  expect_no_warning(scopus_fetch_plan(plan, cache_dir = cache))
+})
+
+test_that("a cell cut at the offset ceiling keeps its warnings when it is resumed", {
+  # Fetching it again would stop at the same record, so neither warning offers
+  # that, and no request is spent.
+  local_scopus_test_env()
+  withr::local_options(scopusflow.hard_cap = 400L)
+  cache <- withr::local_tempdir()
+  plan <- scopus_plan("x", years = 2021L, partition = "year")
+  collect <- function(expr) {
+    seen <- list()
+    withCallingHandlers(expr, warning = function(w) {
+      seen[[length(seen) + 1L]] <<- w
+      invokeRestart("muffleWarning")
+    })
+    stats::setNames(vapply(seen, conditionMessage, character(1)),
+                    vapply(seen, function(w) class(w)[1L], character(1)))
+  }
+  httr2::local_mocked_responses(mock_corpus(total = 1000L))
+  fetched <- collect(scopus_fetch_plan(plan, cache_dir = cache))
+  expect_named(fetched, c("scopus_warning_capped", "scopus_warning_shortfall"))
+  httr2::local_mocked_responses(function(req) stop("no request expected"))
+  expect_identical(collect(scopus_fetch_plan(plan, cache_dir = cache)), fetched)
+
+  # So does one whose response gave no total.
+  cache <- withr::local_tempdir()
+  httr2::local_mocked_responses(function(req) {
+    count <- as.integer(httr2::url_parse(req$url)$query$count)
+    mock_json_response(list(`search-results` = list(entry = mock_entries(count))))
+  })
+  fetched <- collect(scopus_fetch_plan(plan, cache_dir = cache))
+  expect_named(fetched, "scopus_warning_capped")
+  httr2::local_mocked_responses(function(req) stop("no request expected"))
+  expect_identical(collect(scopus_fetch_plan(plan, cache_dir = cache)), fetched)
 })
 
 test_that("an offset-paged plan cell stops at the ceiling and the warning names cursor = TRUE", {

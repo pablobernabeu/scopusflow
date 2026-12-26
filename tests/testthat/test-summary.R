@@ -60,3 +60,16 @@ test_that("summary prints a readable report", {
   withr::local_output_sink(nullfile())
   expect_invisible(print(summary(example_records)))
 })
+
+test_that("summary breaks a tie between sources as scopus_top does, in every locale", {
+  # table() orders its names by the locale's collation, so a tie taken in that
+  # order would name different sources on different machines.
+  loc <- case_blind_collation()
+  skip_if(is.null(loc), "no case-blind collation is available")
+  recs <- scopus_records(list(entry = list(
+    list(`prism:publicationName` = "acs nano"), list(`prism:publicationName` = "Zeta")
+  )))
+  expect_identical(withr::with_collate("C", summary(recs)$top_source), "Zeta")
+  expect_identical(withr::with_collate(loc, summary(recs)$top_source), "Zeta")
+  expect_identical(scopus_top(recs, n = 1)$value, "Zeta")
+})

@@ -92,7 +92,8 @@
 #' reference or after as many pages as the first page's length implies, so
 #' neither numbering can make it loop or repeat references. When the number
 #' of references held still differs from the document's reported count, a
-#' `scopus_warning_incomplete_references` warning says so. An
+#' `scopus_warning_incomplete_references` warning says so, and says so again
+#' whenever the row is served from its checkpoint. An
 #' identifier whose later page fails is a failed retrieval: it gets a row of
 #' `NA`s with a warning and is not checkpointed.
 #'
@@ -223,12 +224,13 @@ scopus_abstract <- function(ids,
     )
   }
   if (!is.character(ids) || length(ids) == 0L || anyNA(ids) ||
-      !all(nzchar(trimws(ids)))) {
+      !all(nzchar(scopus_trim(ids)))) {
     scopus_abort_bad_input(
       "`ids` must be a non-empty character vector of identifiers."
     )
   }
-  ids <- trimws(ids)
+  # Unnamed, since a checkpoint is matched on its identifier alone.
+  ids <- unname(scopus_trim(ids))
   if (by == "scopus_id") {
     ids <- sub("^SCOPUS_ID:", "", ids)
   }
@@ -291,7 +293,17 @@ scopus_abstract <- function(ids,
           class = "scopus_warning_cache_unreadable"
         )
       } else if (identical(cached_id, ids[i])) {
-        if (verbose) cli::cli_inform("{i}/{length(ids)}: {.val {ids[i]}} loaded from cache.")
+        if (verbose) {
+          scopus_echo(ids[i], cli::cli_inform(
+            "{i}/{length(ids)}: {.val {ids[i]}} loaded from cache."
+          ))
+        }
+        # A row whose reference list fell short of its document's count says
+        # so on every resume, as a plan cell does (see scopus_warn_shortfall()).
+        # A checkpoint that records no count is served as it is.
+        scopus_warn_references(attr(cached, "reference_count"),
+                               cached[["references"]][[1L]], view,
+                               checkpoint = cache_file)
         rows[[i]] <- cached
         next
       } else {
@@ -357,7 +369,10 @@ scopus_abstract <- function(ids,
       scopus_abstract_row(ids[i], list(), include = include)
     }, scopus_error = function(e) {
       failed <<- TRUE
-      cli::cli_warn("Could not retrieve {.val {ids[i]}}: {conditionMessage(e)}")
+      reason <- conditionMessage(e)
+      scopus_echo(c(ids[i], reason), cli::cli_warn(
+        "Could not retrieve {.val {ids[i]}}: {reason}"
+      ))
       scopus_abstract_row(ids[i], list(), include = include)
     })
     n_requests <- n_requests + requests$n
@@ -579,7 +594,7 @@ scopus_abstract_one <- function(id, by, view = NULL, include = character(),
 # one that ignores startref must not loop or duplicate, so paging stops on an
 # empty page, on a page that adds no new reference, or after ceiling(n / k)
 # pages, k being the first page's length. A list still short of its total is
-# then warned about by scopus_parse_references(). `get_page(startref)` performs
+# then warned about by scopus_warn_references(). `get_page(startref)` performs
 # one request and returns the parsed response with the httr2 response.
 scopus_page_references <- function(full, get_page) {
   bib <- full[["references"]]
@@ -643,9 +658,17 @@ scopus_abstract_row <- function(id, core, full = list(), view = NULL, include = 
     )
   }
   if ("references" %in% include) {
-    row$references <- list(scopus_parse_optional(
+    references <- scopus_parse_optional(
       scopus_parse_references(full, view), "reference list"
-    ))
+    )
+    count <- scopus_parse_optional(
+      scopus_reference_count(full, view), "reference list"
+    )
+    scopus_warn_references(count, references, view)
+    row$references <- list(references)
+    # The document's own count travels on the row into its checkpoint, so that
+    # a resume can compare the list with it again. Binding the rows drops it.
+    attr(row, "reference_count") <- count
   }
   row
 }
@@ -739,35 +762,57 @@ scopus_parse_references <- function(full, view) {
     title = character(), authors = character(), source = character(),
     year = integer(), citedbycount = integer(), stringsAsFactors = FALSE
   )
-  if (identical(view, "REF")) {
-    bib <- full[["references"]]
-    total <- suppressWarnings(as.integer(bib[["@total-references"]]))
-  } else {
-    bib <- chained_get(full, c("item", "bibrecord", "tail", "bibliography"))
-    total <- suppressWarnings(as.integer(bib[["@refcount"]]))
-  }
+  bib <- scopus_bibliography(full, view)
   # A lone reference arrives as a bare object in either view.
   items <- scopus_listify(bib[["reference"]])
   if (length(items) == 0L) {
     return(empty)
   }
   rows <- lapply(items, scopus_parse_one_reference, view = view)
-  out <- do.call(rbind, c(rows, list(stringsAsFactors = FALSE)))
-  # `total` is integer(0) when the response omits its count attribute
-  # altogether, which `!is.na()` alone would pass straight into `if` as a
-  # zero-length condition and abort the whole batch on one malformed document.
-  if (length(total) == 1L && !is.na(total) && nrow(out) != total) {
-    rlang::warn(
-      sprintf(
-        paste0("A document reports %d references but only %d were returned ",
-               "under view = \"%s\"; the list may be an incomplete page ",
-               "rather than the whole bibliography."),
-        total, nrow(out), view
-      ),
-      class = "scopus_warning_incomplete_references"
-    )
+  do.call(rbind, c(rows, list(stringsAsFactors = FALSE)))
+}
+
+# The element of a response that holds its reference list.
+scopus_bibliography <- function(full, view) {
+  if (identical(view, "REF")) {
+    full[["references"]]
+  } else {
+    chained_get(full, c("item", "bibrecord", "tail", "bibliography"))
   }
-  out
+}
+
+# How many references the document reports, or NA when the response omits its
+# count attribute or gives one that is not a number.
+scopus_reference_count <- function(full, view) {
+  bib <- scopus_bibliography(full, view)
+  name <- if (identical(view, "REF")) "@total-references" else "@refcount"
+  count <- if (is.list(bib)) suppressWarnings(as.integer(bib[[name]])) else integer()
+  if (length(count) == 1L) count else NA_integer_
+}
+
+# Say that a reference list differs in length from the count its document
+# reports. `count` is NULL for a row whose checkpoint recorded none, and
+# `checkpoint` is the file a resumed row was served from.
+scopus_warn_references <- function(count, references, view, checkpoint = NULL) {
+  n <- if (is.data.frame(references)) nrow(references) else 0L
+  if (is.null(count) || is.na(count) || n == count) {
+    return(invisible(NULL))
+  }
+  source <- if (is.null(checkpoint)) {
+    ""
+  } else {
+    sprintf(paste0(" The row was served from the checkpoint %s. Delete that ",
+                   "file to retrieve the identifier again."), checkpoint)
+  }
+  rlang::warn(
+    sprintf(
+      paste0("A document reports %d references but only %d were returned ",
+             "under view = \"%s\"; the list may be an incomplete page ",
+             "rather than the whole bibliography.%s"),
+      count, n, view, source
+    ),
+    class = "scopus_warning_incomplete_references"
+  )
 }
 
 scopus_parse_one_reference <- function(item, view) {

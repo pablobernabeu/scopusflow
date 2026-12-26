@@ -88,6 +88,19 @@ test_that("comparison rows are ordered by descending average", {
   expect_equal(unique(comp$abridged_query), c("t1", "t2"))
 })
 
+test_that("topics with equal shares come in byte order, in every locale", {
+  loc <- case_blind_collation()
+  skip_if(is.null(loc), "no case-blind collation is available")
+  local_scopus_test_env()
+  withr::local_collate(loc)
+  httr2::local_mocked_responses(function(req) mock_search_results(list(), total = 10L))
+  cmp <- scopus_compare_topics("graphene", c("carbon", "\u00e9tain", "Zinc"), years = 2020)
+  expect_identical(cmp$abridged_query, c("graphene", "Zinc", "carbon", "\u00e9tain"))
+  skip_if_not_installed("ggplot2")
+  p <- plot_scopus_comparison(cmp, pub_count_in_legend = FALSE)
+  expect_identical(levels(p$data$label), c("Zinc", "carbon", "\u00e9tain"))
+})
+
 test_that("the reference baseline is included at 100%", {
   local_scopus_test_env()
   httr2::local_mocked_responses(compare_mock())
@@ -130,6 +143,44 @@ test_that("each comparison query brackets the reference and the term", {
   )
 })
 
+test_that("the reference and the terms are sent and labelled without outer white space", {
+  local_scopus_test_env()
+  sent <- character()
+  httr2::local_mocked_responses(function(req) {
+    sent <<- c(sent, httr2::url_parse(req$url)$query$query)
+    mock_search_results(list(), total = 10L)
+  })
+  cmp <- scopus_compare_topics(" graphene ", c("carbon ", "\u00a0oxide"),
+                               years = 2020, field = "TITLE")
+  expect_identical(sent, c("TITLE(graphene)",
+                           "(TITLE(graphene)) AND (TITLE(carbon))",
+                           "(TITLE(graphene)) AND (TITLE(oxide))"))
+  expect_setequal(cmp$abridged_query, c("graphene", "carbon", "oxide"))
+  # A no-break space alone is no term, and a number no query.
+  sent <- character()
+  expect_error(scopus_compare_topics("graphene", c("carbon", "\u00a0"), 2020),
+               class = "scopus_error_bad_input")
+  expect_error(scopus_compare_topics("\u00a0", "carbon", 2020),
+               class = "scopus_error_bad_input")
+  expect_error(scopus_compare_topics(5, "carbon", 2020),
+               class = "scopus_error_bad_input")
+  expect_length(sent, 0L)
+})
+
+test_that("a missing total is recorded as NA with a warning", {
+  local_scopus_test_env()
+  httr2::local_mocked_responses(function(req) {
+    q <- httr2::url_parse(req$url)$query
+    if (grepl("t1", q$query, fixed = TRUE) && identical(q$date, "2020")) {
+      return(mock_json_response(list(`search-results` = list(entry = list()))))
+    }
+    mock_search_results(list(), total = 10L)
+  })
+  expect_warning(cmp <- scopus_compare_topics("ref", c("t1", "t2"), 2019:2020),
+                 "No count returned for 1 .*t1 2020.*recorded as")
+  expect_identical(cmp$n[cmp$abridged_query == "t1"], c(10, NA))
+})
+
 test_that("invalid inputs are rejected before any request", {
   local_scopus_test_env()
   expect_error(scopus_compare_topics("ref", character(0), 2015:2016),
@@ -138,4 +189,12 @@ test_that("invalid inputs are rejected before any request", {
                class = "scopus_error_bad_input")
   expect_error(scopus_compare_topics("", "t1", years = 2015),
                class = "scopus_error_bad_input")
+})
+
+test_that("a reference taken from a named vector leaves no name behind", {
+  local_scopus_test_env()
+  httr2::local_mocked_responses(compare_mock())
+  queries <- c(main = "graphene", other = "cobalt")
+  expect_no_warning(named <- scopus_compare_topics(queries["main"], "oxide", 2019:2020))
+  expect_identical(named, scopus_compare_topics("graphene", "oxide", 2019:2020))
 })

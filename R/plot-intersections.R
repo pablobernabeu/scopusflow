@@ -162,6 +162,7 @@ plot_scopus_intersections <- function(x, highlight = NULL,
       limits = c(lo, hi),
       expand = ggplot2::expansion(mult = c(0.02, 0.04))
     ) +
+    ggplot2::scale_y_discrete(labels = scopus_row_labels) +
     ggplot2::scale_colour_manual(
       values = cols, breaks = names(cols),
       labels = legend_labels[names(cols)], name = NULL,

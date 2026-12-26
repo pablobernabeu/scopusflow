@@ -91,8 +91,11 @@ scopus_plan <- function(query,
 # Build a plan from arguments already checked as scopus_plan() checks them.
 # scopus_fetch() attaches the plan it ran through this, since its own checks
 # have run by then, and a second scopus_check_query() would repeat any warning
-# the query raised.
+# the query raised. A query picked out of a named vector carries its name, which
+# is no part of the search and would keep the plan from matching the
+# checkpoints it wrote, so the name is dropped.
 scopus_new_plan <- function(query, years, field, view, page_size, partition) {
+  query <- unname(query)
   wrapped <- scopus_wrap_field(query, field)
 
   if (partition == "year") {
@@ -153,7 +156,7 @@ print.scopus_plan <- function(x, ...) {
 # first error found is raised, and a warning is issued only for a query that
 # raises none.
 scopus_check_query <- function(query, field = NULL, call = rlang::caller_env()) {
-  if (!is.character(query) || length(query) != 1L || is.na(query) || !nzchar(trimws(query))) {
+  if (!is.character(query) || length(query) != 1L || is.na(query) || !nzchar(scopus_trim(query))) {
     scopus_abort_bad_input(
       "`query` must be a single, non-empty character string.",
       call = call
@@ -196,7 +199,7 @@ scopus_check_field <- function(field, call = rlang::caller_env()) {
       call = call
     )
   }
-  field <- toupper(trimws(field))
+  field <- toupper(scopus_trim(field))
   if (!grepl("^[A-Z-]+$", field)) {
     scopus_abort_bad_input(
       "`field` must contain only letters and hyphens (e.g. \"TITLE-ABS-KEY\").",
@@ -223,14 +226,16 @@ scopus_check_years <- function(years, call = rlang::caller_env()) {
   if (length(years) == 0L) {
     return(NULL)
   }
-  years <- as.integer(years)
-  if (any(years < 1700L) || any(years > 2200L)) {
+  # Compared before it is converted: as.integer() turns Inf, or a number past
+  # the 32-bit range, into NA, and the comparison would then die on an untyped
+  # error.
+  if (any(years < 1700) || any(years > 2200)) {
     scopus_abort_bad_input(
       "`years` must lie within a plausible publication range (1700-2200).",
       call = call
     )
   }
-  years
+  as.integer(years)
 }
 
 # The Scopus Search API page-size ceiling, which depends on the view:
@@ -256,9 +261,9 @@ scopus_check_page_size <- function(page_size, view = "STANDARD",
       call = call
     )
   }
-  page_size <- as.integer(page_size)
   max_size <- scopus_view_max(view)
-  if (page_size < 1L || page_size > max_size) {
+  # Compared before it is converted, as in scopus_check_years().
+  if (page_size < 1 || page_size > max_size) {
     scopus_abort_bad_input(
       sprintf(
         "`page_size` must be between 1 and %d for the %s view (the 'Scopus' Search API page limit).",
@@ -267,7 +272,7 @@ scopus_check_page_size <- function(page_size, view = "STANDARD",
       call = call
     )
   }
-  page_size
+  as.integer(page_size)
 }
 
 # Wrap a query in a field tag, e.g. TITLE-ABS-KEY(language learning). The

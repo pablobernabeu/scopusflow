@@ -93,6 +93,15 @@ test_that("scopus_wrap_concept guards the double wrapping the API rejects", {
   expect_equal(scopusflow:::scopus_wrap_concept("aaa", NULL), "aaa")
 })
 
+test_that("a concept is trimmed of a no-break space and refused when it holds nothing else", {
+  # As pasted from a web page. The Python twin trims it with str.strip().
+  expect_equal(scopus_wrap_concept("\u00a0graphene\u2003", "TITLE-ABS-KEY"),
+               "TITLE-ABS-KEY(graphene)")
+  expect_error(scopus_intersections(c(A = "\u00a0")), class = "scopus_error_bad_input")
+  expect_error(scopus_intersections(stats::setNames("graphene", "\u00a0")),
+               class = "scopus_error_bad_input")
+})
+
 test_that("years restrict every request through the date parameter", {
   local_scopus_test_env()
   seen <- new_seen()

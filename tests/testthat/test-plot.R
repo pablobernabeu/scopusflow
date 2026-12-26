@@ -273,3 +273,214 @@ test_that("many topics fall back to a legend instead of direct labels", {
   expect_false(any(vapply(p$layers,
     function(l) inherits(l$geom, "GeomEndLabels"), logical(1))))
 })
+
+# A comparison frame from a named list of yearly counts per topic.
+frame_of <- function(counts, years, reference_n) {
+  cmp <- do.call(rbind, lapply(names(counts), function(topic) {
+    scopus_comparison_block("q", "comparison", topic, years, counts[[topic]],
+                            reference_n)
+  }))
+  class(cmp) <- c("scopus_comparison", class(cmp))
+  cmp
+}
+
+layer_of <- function(p, geom) {
+  which(vapply(p$layers, function(l) inherits(l$geom, geom), logical(1)))
+}
+
+test_that("a single-year comparison names its topics and draws the band", {
+  skip_if_not_installed("ggplot2")
+  cmp <- frame_of(list(film = 135, anode = 60), 2020L, 400)
+  p <- plot_scopus_comparison(cmp)
+  b <- ggplot2::ggplot_build(p)
+  # The labels start inside the panel, so they are on the page.
+  span <- b$layout$panel_params[[1]]$x.range
+  ends <- layer_of(p, "GeomEndLabels")
+  expect_identical(as.character(b$data[[ends]]$label),
+                   c("anode (n = 60)", "film (n = 135)"))
+  expect_true(all(b$data[[ends]]$x + p$layers[[ends]]$geom_params$nudge < span[2]))
+  # A ribbon over one year has no width, so the band is a bar.
+  expect_length(layer_of(p, "GeomLinerange"), 1L)
+  expect_length(layer_of(p, "GeomRibbon"), 0L)
+
+  # The topics in grey are drawn as lines, which one year does not have.
+  p <- plot_scopus_comparison(cmp, highlight = "film")
+  b <- ggplot2::ggplot_build(p)
+  points <- do.call(rbind, lapply(layer_of(p, "GeomPoint"), function(i) {
+    b$data[[i]][c("y", "colour")]
+  }))
+  expect_identical(points$colour[order(points$y)], c("grey75", "#BB5566"))
+})
+
+test_that("each topic is named at its own last point", {
+  skip_if_not_installed("ggplot2")
+  cmp <- frame_of(list(alpha = c(20, 22, 25, 30), beta = c(40, 45, 50, NA)),
+                  2017:2020, rep(200, 4))
+  p <- plot_scopus_comparison(cmp)
+  ends <- ggplot2::ggplot_build(p)$data[[layer_of(p, "GeomEndLabels")]]
+  expect_identical(as.character(ends$label), c("alpha (n = 97)", "beta (n = 135)"))
+  expect_equal(ends$x, c(2020, 2019))
+  p <- plot_scopus_comparison(cmp, highlight = "beta")
+  ends <- ggplot2::ggplot_build(p)$data[[layer_of(p, "GeomEndLabels")]]
+  expect_identical(as.character(ends$label), "beta (n = 135)")
+})
+
+test_that("the caption tells a missing count from an empty reference set", {
+  skip_if_not_installed("ggplot2")
+  lines_of <- function(cmp) {
+    strsplit(plot_scopus_comparison(cmp)$labels$caption, "\n", fixed = TRUE)[[1L]][-(1:3)]
+  }
+  # The topic's own count is missing, and the reference has 200 records.
+  cmp <- frame_of(list(alpha = c(20, 22, 25), beta = c(40, 45, NA)), 2018:2020,
+                  rep(200, 3))
+  expect_identical(lines_of(cmp), "1 year-topic value omitted because a count is missing.")
+  # The reference has no records in 2017 and no count in 2020.
+  cmp <- frame_of(list(alpha = c(20, 0, 25, 30, 31), beta = c(40, NA, 50, NA, 50)),
+                  2016:2020, c(200, 0, 200, 200, NA))
+  expect_identical(lines_of(cmp),
+                   c("2 year-topic values omitted for want of reference records.",
+                     "3 year-topic values omitted because a count is missing."))
+  expect_length(lines_of(frame_of(list(a = 1:2), 2019:2020, c(5, 5))), 0L)
+})
+
+# Where each end-label's text ends on the page, in inches from its left edge.
+rendered_label_ends <- function(p, height, width) {
+  f <- tempfile(fileext = ".pdf")
+  grDevices::pdf(f, width = width, height = height)
+  on.exit({grDevices::dev.off(); unlink(f)}, add = TRUE)
+  grid::grid.newpage(); print(p); grid::grid.force()
+  txt <- grid::grid.get("sf_endlabels_text", grep = TRUE, global = TRUE)
+  nms <- grid::grid.ls(viewports = TRUE, grobs = FALSE, print = FALSE)$name
+  grid::seekViewport(grep("^panel", nms, value = TRUE)[1])
+  left <- grid::current.transform()[3, 1] +
+    grid::convertX(txt$x, "in", valueOnly = TRUE)
+  wide <- vapply(txt$label, function(s) {
+    grid::convertWidth(grid::grobWidth(grid::textGrob(s, gp = txt$gp)), "in",
+                       valueOnly = TRUE)
+  }, numeric(1))
+  grid::upViewport(0)
+  list(label = txt$label, right = unname(left + wide))
+}
+
+# The width of a figure's legend, in inches.
+legend_width <- function(p) {
+  f <- tempfile(fileext = ".pdf")
+  grDevices::pdf(f, width = 7, height = 7)
+  on.exit({grDevices::dev.off(); unlink(f)}, add = TRUE)
+  g <- ggplot2::ggplotGrob(p)
+  boxes <- g$grobs[grepl("guide-box", g$layout$name, fixed = TRUE)]
+  wide <- vapply(boxes, function(b) {
+    if (inherits(b, "zeroGrob")) return(0)
+    grid::convertWidth(sum(b$widths), "in", valueOnly = TRUE)
+  }, numeric(1))
+  max(wide)
+}
+
+ten_topics <- c("lithium-ion", "sodium-ion", "solid-state electrolytes",
+                "silicon anodes", "lithium-sulfur", "redox flow",
+                "supercapacitors", "thermoelectrics", "photocatalysis",
+                "fuel cells")
+
+frame_of_topics <- function(topics) {
+  frame_of(stats::setNames(lapply(seq_along(topics), function(i) (0:3 + 5) * i), topics),
+           2017:2020, rep(1000, 4))
+}
+
+test_that("a label wraps at its spaces and keeps its count in one piece", {
+  long <- "\"virtual reality\" OR \"augmented reality\" (n = 1,462)"
+  expect_identical(scopus_wrap_label(long, 80), long)
+  expect_identical(scopus_wrap_label(long, 42),
+                   "\"virtual reality\" OR \"augmented reality\"\n(n = 1,462)")
+  # A word wider than a whole line is cut to fit.
+  expect_identical(scopus_wrap_label("abcdefghijk l (n = 5)", 8),
+                   "abcdefgh\nijk\nl\n(n = 5)")
+})
+
+test_that("a direct label too wide for the margin is wrapped, never cut", {
+  skip_if_not_installed("ggplot2")
+  skip_if_not_installed("grid")
+  long <- "\"virtual reality\" OR \"augmented reality\""
+  cmp <- frame_of_topics(c("gamification", long))
+  for (p in list(plot_scopus_comparison(cmp),
+                 plot_scopus_comparison(cmp, highlight = long))) {
+    m <- rendered_label_ends(p, 4.5, 7)
+    expect_true(any(grepl("\n", m$label, fixed = TRUE)))
+    expect_true(all(m$right <= 7))
+  }
+  # A label that fits stays on one line.
+  m <- rendered_label_ends(plot_scopus_comparison(frame_of_topics(ten_topics[1:8])), 4.5, 7)
+  expect_false(any(grepl("\n", m$label, fixed = TRUE)))
+  # Two wrapped labels keep a whole label's height between them.
+  p <- plot_scopus_comparison(frame_of_topics(paste(ten_topics[1:5], "in energy storage and conversion")))
+  m <- rendered_label_gaps(p, 4.6)
+  expect_gte(min(diff(m$y)), 2 * m$line)
+})
+
+test_that("a legend of many topics fits the page", {
+  skip_if_not_installed("ggplot2")
+  expect_lte(legend_width(plot_scopus_comparison(frame_of_topics(ten_topics))), 5)
+  long <- paste(ten_topics, "in energy storage and conversion")
+  expect_lte(legend_width(plot_scopus_comparison(frame_of_topics(long))), 5)
+  # Eight names that would take two lines each are listed in the legend too.
+  p <- plot_scopus_comparison(frame_of_topics(long[1:8]))
+  expect_length(layer_of(p, "GeomEndLabels"), 0L)
+  expect_lte(legend_width(p), 5)
+  # A name longer than a whole row is wrapped in the legend.
+  longer <- paste(long, "and in the recovery of heat from industrial processes")
+  expect_lte(legend_width(plot_scopus_comparison(frame_of_topics(longer))), 5)
+  expect_lte(
+    legend_width(plot_scopus_comparison(frame_of_topics(longer), legend_inside = TRUE)),
+    5
+  )
+})
+
+test_that("the caption stays on the page beside a wide margin of labels", {
+  skip_if_not_installed("ggplot2")
+  skip_if_not_installed("grid")
+  p <- plot_scopus_comparison(frame_of_topics(paste(ten_topics[1:4], "in energy storage")))
+  f <- tempfile(fileext = ".pdf")
+  grDevices::pdf(f, width = 5, height = 5)
+  on.exit({grDevices::dev.off(); unlink(f)}, add = TRUE)
+  print(p); grid::grid.force()
+  txt <- grid::grid.get("plot.caption", grep = TRUE, global = TRUE)$children[[1L]]
+  nms <- grid::grid.ls(viewports = TRUE, grobs = FALSE, print = FALSE)$name
+  grid::seekViewport(grep("^caption", nms, value = TRUE)[1])
+  right <- grid::current.transform()[3, 1] + grid::convertX(txt$x, "in", valueOnly = TRUE)
+  left <- right - grid::convertWidth(grid::grobWidth(txt), "in", valueOnly = TRUE)
+  grid::upViewport(0)
+  expect_gte(left, 0)
+  expect_lte(right, 5)
+})
+
+test_that("a long reference and long row names are wrapped", {
+  skip_if_not_installed("ggplot2")
+  long <- paste("\"virtual reality\" OR \"augmented reality\" OR \"mixed reality\"",
+                "OR \"extended reality\"")
+  cmp <- rbind(
+    scopus_comparison_block("q", "reference", long, 2018:2020, rep(100, 3), rep(100, 3)),
+    scopus_comparison_block("q", "comparison", "a", 2018:2020, 1:3, rep(100, 3))
+  )
+  class(cmp) <- c("scopus_comparison", class(cmp))
+  subtitle <- plot_scopus_comparison(cmp)$labels$subtitle
+  expect_true(all(nchar(strsplit(subtitle, "\n", fixed = TRUE)[[1L]]) <= 75))
+  expect_identical(gsub("\n", " ", subtitle, fixed = TRUE),
+                   sprintf("Each line: %% of '%s' records that also match the topic", long))
+
+  rows_of <- function(p) {
+    y <- ggplot2::ggplot_build(p)$layout$panel_params[[1]]$y
+    y$get_labels()
+  }
+  top <- structure(
+    tibble::new_tibble(list(value = c(long, "Carbon"), n = 2:1), nrow = 2L,
+                       class = "scopus_top"),
+    by = "source"
+  )
+  sets <- tibble::tibble(label = c("Carbon", long), query = "q", n = c(20, 500),
+                         type = "concept", size = 1L, members = "a")
+  class(sets) <- c("scopus_intersections", class(sets))
+  for (p in list(plot_scopus_top(top), plot_scopus_intersections(sets))) {
+    rows <- rows_of(p)
+    expect_identical(gsub("\n", " ", rows, fixed = TRUE), c("Carbon", long))
+    expect_true(all(nchar(unlist(strsplit(rows, "\n", fixed = TRUE))) <= 45))
+  }
+})

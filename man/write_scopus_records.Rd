@@ -35,9 +35,18 @@ set is a baseline to be compared against later.
 }
 \details{
 A \code{.csv} file is written and read as UTF-8 in every locale. One written by
-another tool reads back as well, and a blank field in it reads as missing,
-since pandas and spreadsheet software write a missing value that way, where
-R writes \code{NA}.
+another tool reads back as well, provided that it is separated by commas and
+spells at least one column as \code{\link[=scopus_records]{scopus_records()}} does. A file with none of
+those columns raises a \code{scopus_error_bad_input} error that names the columns
+it has. A record column that the file lacks is filled with \code{NA}. A blank
+field reads as missing, since pandas and spreadsheet software write a missing
+value that way, and so does the text \code{NA}, which R writes for one. A field
+that holds the word \code{NA} itself therefore reads as missing too.
+
+Any other column, such as a screening decision that you added, is kept after
+the record columns. The \code{.rds} form keeps its type. From a \code{.csv} file, it
+takes the type its values suggest, as \code{\link[utils:type.convert]{utils::type.convert()}} finds it, so a
+code such as \code{007} becomes the number 7.
 }
 \examples{
 # A round trip on the bundled corpus of real articles, which stands in for

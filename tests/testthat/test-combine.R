@@ -238,3 +238,70 @@ test_that("the search record's item 16 names the rule the merge used", {
     "matched on the Scopus identifier and failing that the DOI."
   ))
 })
+
+# Merging in steps --------------------------------------------------------------
+
+test_that("merges in steps record what one merge of the same sets records", {
+  a <- example_records[1:60, ]
+  b <- example_records[31:100, ]
+  d <- example_records[91:138, ]
+  once <- scopus_combine(a, b, d, dedupe = TRUE)
+  ab <- scopus_combine(a, b, dedupe = TRUE)
+  steps <- scopus_combine(ab, d, dedupe = TRUE)
+  expect_identical(steps$title, once$title)
+  # 60 + 70 + 48 records went in, and 143 were kept.
+  expect_identical(attr(once, "combined")$n_in, 178L)
+  expect_identical(attr(once, "combined")$n_removed, 35L)
+  expect_identical(attr(steps, "combined"), attr(once, "combined"))
+
+  # A last merge that keeps every row adds its set, and forgets nothing.
+  plain <- attr(scopus_combine(ab, d), "combined")
+  expect_identical(plain$n_in, 178L)
+  expect_identical(plain$n_removed, 27L)
+  expect_true(plain$deduplicated)
+  expect_identical(plain$rule, c("id_or_shared_doi", NA))
+  # A later merge that de-duplicates covers those rows too.
+  expect_identical(attr(scopus_combine(scopus_combine(ab, d), dedupe = TRUE), "combined"),
+                   attr(once, "combined"))
+})
+
+test_that("a merge under another rule keeps the earlier rule and shared DOIs", {
+  set <- function(ids, dois) {
+    scopus_records(Map(function(i, d) {
+      list(`dc:identifier` = paste0("SCOPUS_ID:", i), `prism:doi` = d, `dc:title` = "T")
+    }, ids, dois))
+  }
+  x <- set(1:2, c("10.1/a", "10.1/a"))
+  y <- set(3:4, c("10.1/a", "10.1/b"))
+  z <- set(5, "10.1/b")
+  first <- scopus_combine(x, y, dedupe = "id_or_doi")
+  expect_identical(attr(first, "combined")$shared_dois, "10.1/a")
+  both <- attr(scopus_combine(first, z, dedupe = "id_or_doi"), "combined")
+  expect_identical(both$doi_conflicts, 2L)
+  expect_identical(both$shared_dois, c("10.1/a", "10.1/b"))
+  expect_identical(both$n_removed, 3L)
+  mixed <- attr(scopus_combine(first, z, dedupe = TRUE), "combined")
+  expect_identical(mixed$rule, c("id_or_doi", "id_or_shared_doi"))
+  expect_identical(mixed$n_removed, 2L)
+})
+
+test_that("a set that has lost records since its merge brings no counts", {
+  a <- example_records[1:60, ]
+  ab <- scopus_combine(a, example_records[31:100, ], dedupe = TRUE)
+  expect_false(attr(ab, "combined")$filtered)
+  # The two halves of one merged set must not each bring its 27 duplicates.
+  joined <- attr(scopus_combine(ab[1:50, ], ab[51:103, ]), "combined")
+  expect_identical(joined$n_in, 103L)
+  expect_identical(joined$n_removed, 0L)
+  expect_true(joined$filtered)
+  expect_true(attr(scopus_combine(scopus_combine(ab[1:50, ], a), a), "combined")$filtered)
+})
+
+test_that("a no-break space after an identifier does not make another record", {
+  x <- example_records[c(1, 1), ]
+  x$scopus_id <- c("85000000001", "85000000001\u00a0")
+  x$doi <- NA_character_
+  expect_identical(nrow(scopus_combine(x, dedupe = TRUE)), 1L)
+  x$doi <- c("10.1/a", "10.1/b")
+  expect_identical(as.character(scopus_diff_records(x[1, ], x[2, ])$status), "unchanged")
+})

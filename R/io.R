@@ -13,9 +13,18 @@
 #' set is a baseline to be compared against later.
 #'
 #' A `.csv` file is written and read as UTF-8 in every locale. One written by
-#' another tool reads back as well, and a blank field in it reads as missing,
-#' since pandas and spreadsheet software write a missing value that way, where
-#' R writes `NA`.
+#' another tool reads back as well, provided that it is separated by commas and
+#' spells at least one column as [scopus_records()] does. A file with none of
+#' those columns raises a `scopus_error_bad_input` error that names the columns
+#' it has. A record column that the file lacks is filled with `NA`. A blank
+#' field reads as missing, since pandas and spreadsheet software write a missing
+#' value that way, and so does the text `NA`, which R writes for one. A field
+#' that holds the word `NA` itself therefore reads as missing too.
+#'
+#' Any other column, such as a screening decision that you added, is kept after
+#' the record columns. The `.rds` form keeps its type. From a `.csv` file, it
+#' takes the type its values suggest, as [utils::type.convert()] finds it, so a
+#' code such as `007` becomes the number 7.
 #'
 #' @param x A [scopus_records] tibble to write.
 #' @param path Explicit file path. The functions read from, or write to, exactly
@@ -110,25 +119,81 @@ read_scopus_records <- function(path) {
   # missing value as an empty field, where R writes NA, so both read as
   # missing. Read as "", a blank identifier was an identifier to the rule of
   # scopusflow 0.4.0, which merged every such record into one. The file is
-  # UTF-8 whatever the session's locale.
+  # UTF-8 whatever the session's locale. Column names are read as they stand,
+  # so that one the user added comes back under its own name. The header is
+  # checked first, because the rows of a file separated by another character
+  # need not parse at all.
+  scopus_check_record_columns(scopus_csv_header(path))
   raw <- utils::read.csv(path, stringsAsFactors = FALSE, colClasses = "character",
-                         na.strings = c("NA", ""), encoding = "UTF-8")
+                         na.strings = c("NA", ""), encoding = "UTF-8",
+                         check.names = FALSE)
+  names(raw) <- scopus_strip_bom(names(raw))
   scopus_coerce_records(raw)
+}
+
+# The column names of a CSV file, from its first line that is not blank and
+# without a byte-order mark. An empty file has none.
+scopus_csv_header <- function(path) {
+  if (file.size(path) == 0) {
+    return(character())
+  }
+  header <- utils::read.csv(path, header = FALSE, nrows = 1L, colClasses = "character",
+                            na.strings = character(), encoding = "UTF-8")
+  scopus_strip_bom(unlist(header, use.names = FALSE))
+}
+
+# Without the byte-order mark that spreadsheet software writes at the start of a
+# file. R drops it in a UTF-8 locale alone, and elsewhere it stays part of the
+# first name.
+scopus_strip_bom <- function(names) sub("^\ufeff", "", names)
+
+# Refuse a file that holds no column of a record set. One column is enough,
+# since a file written elsewhere may lack the rest.
+scopus_check_record_columns <- function(found, call = rlang::caller_env()) {
+  known <- c(scopus_records_columns(), "authkeywords", scopus_extended_columns("COMPLETE"))
+  if (any(found %in% known)) {
+    return(invisible(found))
+  }
+  scopus_abort_bad_input(
+    paste0(
+      "The file must have record columns such as `scopus_id`, `doi` or `title`. ",
+      scopus_found_columns(found),
+      if (length(found) == 1L) " Its fields must be separated by commas."
+    ),
+    call = call
+  )
+}
+
+# The sentence that names the columns an input has, the first ten of them when
+# there are more. The Python twin writes the same sentence.
+scopus_found_columns <- function(found) {
+  if (length(found) == 0L) {
+    return("Found no columns.")
+  }
+  shown <- paste(sprintf("'%s'", utils::head(found, 10L)), collapse = ", ")
+  more <- length(found) - 10L
+  sprintf("Found %s%s.", shown, if (more > 0L) sprintf(" and %d more", more) else "")
 }
 
 # Coerce a read-in data frame back to the typed scopus_records schema. A
 # COMPLETE-view record set carries an extra authkeywords column beyond the
 # standard schema, and a set retrieved with fields = "extended" carries the
 # extended columns. Each one present is kept, in the order the records put it,
-# so the CSV round-trip is stable for every view and set of fields, and no
-# column is silently dropped on read. The file is read as text throughout, so
-# an ISSN or a PubMed identifier keeps any leading zeros.
+# and so is every other column, after them, so the CSV round-trip is stable for
+# every view and set of fields, and no column is silently dropped on read. The
+# file is read as text throughout, so an ISSN or a PubMed identifier keeps any
+# leading zeros. Only the other columns are then converted, as the Python twin's
+# are. A column of T or F alone stays text, since they can be codes. A column without a name, such as the row numbers
+# write.csv() adds by default, is named "X", as read.csv() itself names it.
 scopus_coerce_records <- function(raw) {
   cols <- scopus_records_columns()
   if ("authkeywords" %in% names(raw)) cols <- union(cols, "authkeywords")
   cols <- union(cols, intersect(scopus_extended_columns("COMPLETE"), names(raw)))
+  names(raw)[is.na(names(raw)) | !nzchar(names(raw))] <- "X"
+  names(raw) <- make.unique(names(raw))
+  extra <- setdiff(names(raw), cols)
   for (nm in cols) {
-    if (is.null(raw[[nm]])) raw[[nm]] <- NA
+    if (is.null(raw[[nm]])) raw[[nm]] <- rep(NA, nrow(raw))
   }
   int_cols <- intersect(c("entry_number", "year", "citations", "open_access"), cols)
   for (nm in int_cols) {
@@ -138,7 +203,12 @@ scopus_coerce_records <- function(raw) {
   for (nm in char_cols) {
     raw[[nm]] <- as.character(raw[[nm]])
   }
-  tibble::new_tibble(as.list(raw[cols]), nrow = nrow(raw), class = "scopus_records")
+  for (nm in extra) {
+    if (!all(raw[[nm]] %in% c("T", "F", NA))) {
+      raw[[nm]] <- utils::type.convert(raw[[nm]], na.strings = "NA", as.is = TRUE)
+    }
+  }
+  tibble::new_tibble(as.list(raw[c(cols, extra)]), nrow = nrow(raw), class = "scopus_records")
 }
 
 scopus_check_path <- function(path, call = rlang::caller_env()) {

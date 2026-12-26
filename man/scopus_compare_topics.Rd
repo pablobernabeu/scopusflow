@@ -23,7 +23,8 @@ comparison (for example \code{"language learning"}).}
 reference (for example \code{c("effect size", "Bayesian")}). Each is joined to
 the reference as \verb{(reference) AND (term)}, after \code{field} has wrapped each
 side. A reference containing OR or AND NOT therefore keeps its meaning, and
-every comparison set is a subset of the reference.}
+every comparison set is a subset of the reference. The reference and the
+terms are trimmed of white space first, as \code{\link[=scopus_query]{scopus_query()}} trims its terms.}
 
 \item{years}{Integer vector of publication years, each counted on its own
 (for example \code{2015:2020}), so \code{c(2015, 2020)} counts those two years alone,
@@ -42,13 +43,16 @@ query (see \code{\link[=scopus_plan]{scopus_plan()}}).}
 \value{
 A tibble of class \code{scopus_comparison} with the columns \code{query} (the
 full query used), \code{query_type} (\code{"reference"} or \code{"comparison"}),
-\code{abridged_query} (the topic label for plotting), \code{year}, \code{n} (records that
-year, as a double, so that very large counts are exact), \code{reference_n}
-(reference records that year, likewise a double), \code{comparison_percentage}
-(\code{100 * n / reference_n}, or \code{NA} when \code{reference_n} is 0) and
+\code{abridged_query} (the reference or the term as given, trimmed, which labels
+the topic in the plot), \code{year}, \code{n} (records that year, as a double, so that
+very large counts are exact, or \code{NA}, with a warning, when the response
+omits the total), \code{reference_n} (reference records that year, likewise a
+double), \code{comparison_percentage} (\code{100 * n / reference_n}, or \code{NA} when
+\code{reference_n} is 0 or either count is \code{NA}) and
 \code{average_comparison_percentage} (the same ratio computed on period totals,
 over the years where both counts are available). Comparison rows are sorted
-by descending average percentage.
+by descending average percentage, with ties broken by \code{abridged_query} in
+byte order.
 }
 \description{
 Compares how often a set of comparison topics co-occur with a reference

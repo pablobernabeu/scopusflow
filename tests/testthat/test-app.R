@@ -51,16 +51,60 @@ test_that("the generated script saves its results before it plots", {
   # autoplot() needs ggplot2, which is only suggested, so a script that
   # plotted first stopped there on a machine without it, before saving the
   # records it had just paid for.
-  lines <- strsplit(app_code_mirror(query = "x", years = 2018:2020), "\n",
-                    fixed = TRUE)[[1]]
-  plot <- grep("autoplot(records)", lines, fixed = TRUE)
-  expect_length(plot, 1L)
-  expect_match(lines[plot], 'requireNamespace("ggplot2", quietly = TRUE)',
+  lines <- strsplit(app_code_mirror(query = "x", years = 2018:2020,
+                                    compare_terms = "y"), "\n", fixed = TRUE)[[1]]
+  plots <- which(lines %in% c("  ggplot2::autoplot(records)",
+                              "  plot_scopus_comparison(cmp)"))
+  expect_length(plots, 2L)
+  expect_match(lines[plots - 1L], 'if (requireNamespace("ggplot2", quietly = TRUE) &&',
                fixed = TRUE)
   saves <- grep("write_scopus_records|scopus_extract_dois|as_bibtex|scopus_search_report",
                 lines)
   expect_length(saves, 4L)
-  expect_true(all(saves < plot))
+  expect_true(all(saves < plots[1L]))
+  comparison <- grep("write.csv(cmp, ", lines, fixed = TRUE)
+  expect_length(comparison, 1L)
+  expect_true(comparison < plots[2L])
+})
+
+# Run a whole generated script in a folder of its own, with `...` standing in
+# for functions it calls, and return the names of the files it wrote.
+run_whole_script <- function(code, ...) {
+  dir <- withr::local_tempdir()
+  withr::local_dir(dir)
+  withr::local_envvar(R_USER_CACHE_DIR = file.path(dir, "cache"))
+  withr::local_pdf(file.path(dir, "plots.pdf"))
+  eval(parse(text = code), list2env(list(...), parent = globalenv()))
+  setdiff(list.files(dir), c("cache", "plots.pdf"))
+}
+
+test_that("the generated script runs to its end with nothing to plot or without ggplot2", {
+  local_scopus_test_env()
+  code <- app_code_mirror(query = "graphene", years = 2020:2021,
+                          compare_terms = "machine learning")
+  written <- c("scopus-comparison.csv", "scopus-dois.csv", "scopus-records.bib",
+               "scopus-records.rds", "scopus-search-record.md")
+
+  # Both plotting functions refuse a search that matched nothing, so the script
+  # stopped at the first plot and never reached the comparison.
+  httr2::local_mocked_responses(mock_corpus(0L))
+  suppressMessages(expect_no_error(files <- run_whole_script(code)))
+  expect_setequal(files, written)
+
+  # Without ggplot2, the script stopped at the comparison's plot, once its
+  # count requests had been spent, with the counts unsaved.
+  no_ggplot2 <- function(...) stop("there is no package called 'ggplot2'")
+  httr2::local_mocked_responses(mock_corpus(3L))
+  expect_no_error(files <- run_whole_script(
+    code, requireNamespace = function(...) FALSE, plot_scopus_comparison = no_ggplot2
+  ))
+  expect_setequal(files, written)
+
+  # With both, the plots are drawn.
+  skip_if_not_installed("ggplot2")
+  drawn <- 0L
+  run_whole_script(code, plot_scopus_comparison = function(...) drawn <<- drawn + 1L)
+  expect_identical(drawn, 1L)
 })
 
 # The directory a generated script passes to scopus_fetch_plan() as cache_dir,
@@ -343,6 +387,23 @@ test_that("app_demo_comparison mirrors a real comparison object", {
   expect_s3_class(plot_scopus_comparison(cmp), "ggplot")
 })
 
+test_that("app_demo_comparison trims its terms and sorts them as scopus_compare_topics does", {
+  loc <- case_blind_collation()
+  skip_if(is.null(loc), "no case-blind collation is available")
+  withr::local_collate(loc)
+  cmp <- app_demo_comparison("graphene\u00a0", c("carbon\u00a0", "Zinc"), 2020)
+  expect_identical(unique(cmp$abridged_query), c("graphene", "Zinc", "carbon"))
+  # A tie follows the topic in byte order.
+  local_mocked_bindings(scopus_comparison_block = function(query, query_type, abridged, years,
+                                                          n, ref_n) {
+    data.frame(query = query, query_type = query_type, abridged_query = abridged, year = years,
+               n = 1, reference_n = 1, comparison_percentage = 100,
+               average_comparison_percentage = 100)
+  })
+  cmp <- app_demo_comparison("graphene", c("carbon", "Zinc"), 2020)
+  expect_identical(cmp$abridged_query, c("graphene", "Zinc", "carbon"))
+})
+
 test_that("app_demo_comparison joins its queries as scopus_compare_topics does", {
   cmp <- app_demo_comparison("a OR b", "c d", 2019:2020)
   expect_identical(
@@ -449,6 +510,182 @@ test_that("the app notes a harvest whose cap stopped a cell", {
   expect_null(app_cap_note(example_records))
   expect_null(app_cap_note(app_demo_records(2019:2020, max_per_year = 2)))
   expect_null(app_cap_note(NULL))
+})
+
+# A two-cell harvest whose first cell holds `held` of the `reported` matches.
+app_short_records <- function(held = c(5000L, 12L), reported = c(6000, 12)) {
+  recs <- example_records[1:30, ]
+  attr(recs, "plan") <- scopus_plan("graphene", years = 2019:2020, partition = "year")
+  attr(recs, "cell_totals") <- tibble::tibble(
+    cell = 1:2, date = c("2019", "2020"), n_records = held, reported_total = reported
+  )
+  recs
+}
+
+test_that("a harvest short of the API's totals is announced and noted as such", {
+  shortfall <- paste("1 of 2 cells holds fewer records than the Scopus API",
+                     "reports for it (5,000 of 6,000).")
+  expect_identical(
+    app_incomplete_note(app_short_records()),
+    paste("The harvest may be incomplete.", shortfall, "The figure by year counts",
+          "the records retrieved, not publications per year.")
+  )
+  # The first of the harvest's own warnings is the reason the notice gives. A
+  # harvest resumed from checkpoints raises none, and its totals still tell.
+  expect_identical(
+    app_fetch_notice(app_short_records(), c("First reason.", "Second reason.")),
+    list(text = "Retrieved 30 records, but the harvest may be incomplete. First reason.",
+         type = "warning")
+  )
+  expect_identical(
+    app_fetch_notice(app_short_records()),
+    list(text = paste("Retrieved 30 records, but the harvest may be incomplete.", shortfall),
+         type = "warning")
+  )
+  both <- app_short_records(held = c(5000L, 5000L), reported = c(6000, 7000))
+  expect_match(app_incomplete_note(both), paste(
+    "2 of 2 cells hold fewer records than the Scopus API reports for them",
+    "(10,000 of 13,000)."), fixed = TRUE)
+})
+
+test_that("a whole harvest, a capped one and an unknown total are not called incomplete", {
+  whole <- list(text = "Retrieved 30 records.", type = "message")
+  for (recs in list(
+    app_short_records(held = c(15L, 15L), reported = c(15, 15)),
+    # The API gave no total for the first cell, which cannot be judged.
+    app_short_records(held = c(15L, 15L), reported = c(NA, 15)),
+    # The first cell stopped at the cap, which app_cap_note() reports.
+    app_capped_records(),
+    # The bundled corpus records no totals at all.
+    example_records[1:30, ]
+  )) {
+    expect_null(app_incomplete_note(recs))
+    expect_identical(app_fetch_notice(recs), whole)
+  }
+  expect_null(app_incomplete_note(NULL))
+  # A cap above the offset ceiling did not stop the cell that the ceiling did.
+  recs <- app_short_records()
+  attr(recs, "max_results") <- 5500L
+  expect_match(app_incomplete_note(recs), "1 of 2 cells holds fewer", fixed = TRUE)
+})
+
+test_that("the harvest's worker returns its completeness warnings and no others", {
+  local_scopus_test_env()
+  # The worker sets these for a process of its own.
+  withr::local_options(cli.num_colors = 1L, cli.default_num_colors = 1L,
+                       crayon.enabled = FALSE, warn = 0L,
+                       scopusflow.hard_cap = 200L)
+  harvest <- function(query, cache_dir = NULL) {
+    suppressMessages(app_fetch_worker(
+      query, years = 2020:2021, field = NULL, view = "STANDARD", partition = "year",
+      max_results = Inf, cache_dir = cache_dir, api_key = "test-key"
+    ))
+  }
+  httr2::local_mocked_responses(mock_corpus(250))
+  short <- suppressWarnings(harvest("graphene"))
+  expect_named(short, c("records", "warnings"))
+  expect_s3_class(short$records, "scopus_records")
+  # Two cells, each stopped at the ceiling and each short of its total.
+  expect_length(short$warnings, 4L)
+  expect_match(short$warnings[1], "This query matches 250 records", fixed = TRUE)
+  expect_match(short$warnings[2], "the harvest may be incomplete", fixed = TRUE)
+  # The warnings travel beside the records, never on them, so an export of the
+  # records carries none.
+  expect_false("warnings" %in% names(attributes(short$records)))
+
+  # A checkpoint that cannot be read back costs a request and no record.
+  cache <- withr::local_tempdir()
+  writeLines("not an rds file", file.path(cache, "cell-001-2020.rds"))
+  httr2::local_mocked_responses(mock_corpus(20))
+  expect_warning(whole <- harvest("graphene", cache_dir = cache),
+                 class = "scopus_warning_cache_unreadable")
+  expect_identical(nrow(whole$records), 40L)
+  expect_identical(whole$warnings, character())
+  expect_identical(app_fetch_notice(whole$records, whole$warnings),
+                   list(text = "Retrieved 40 records.", type = "message"))
+})
+
+test_that("the harvest's worker sends the token and keeps the settings it is given", {
+  local_scopus_test_env()
+  withr::local_options(cli.num_colors = 1L, cli.default_num_colors = 1L,
+                       crayon.enabled = FALSE, warn = 0L, scopusflow.timeout = NULL)
+  sent <- list()
+  httr2::local_mocked_responses(function(req) {
+    sent[[length(sent) + 1L]] <<- list(
+      token = "X-ELS-Insttoken" %in% names(req$headers),
+      timeout = getOption("scopusflow.timeout")
+    )
+    mock_search_results(list(), total = 0L)
+  })
+  harvest <- function(...) {
+    suppressMessages(app_fetch_worker("graphene", 2020, NULL, "STANDARD", "year", Inf,
+                                      NULL, "test-key", ...))
+  }
+  harvest()
+  harvest(inst_token = "invented-token", settings = list(scopusflow.timeout = 5))
+  expect_identical(sent, list(list(token = FALSE, timeout = NULL),
+                              list(token = TRUE, timeout = 5)))
+})
+
+test_that("a zero-width character in the query does not stop a harvest", {
+  local_scopus_test_env()
+  withr::local_options(cli.num_colors = 256L, cli.default_num_colors = 256L,
+                       crayon.enabled = TRUE, warn = 0L)
+  sent <- character()
+  httr2::local_mocked_responses(function(req) {
+    sent <<- c(sent, httr2::url_parse(req$url)$query$query)
+    mock_search_results(mock_entries(1L), total = 1L)
+  })
+  lines <- character()
+  harvest <- function(query) {
+    withCallingHandlers(
+      app_fetch_worker(query, 2020, NULL, "STANDARD", "year", Inf, NULL, "test-key"),
+      message = function(m) {
+        lines <<- c(lines, conditionMessage(m))
+        invokeRestart("muffleMessage")
+      }
+    )$records
+  }
+  # A zero-width space, a byte order mark, a left-to-right mark, a word joiner
+  # and a combining accent, each a word of its own between two spaces, where
+  # cli cannot wrap a coloured line.
+  for (mark in c("\u200b", "\ufeff", "\u200e", "\u2060", "\u0301")) {
+    query <- paste("graphene", mark, "supercapacitor")
+    expect_identical(nrow(harvest(query)), 1L)
+    # The query goes to the API, and into the script, as it was typed.
+    expect_identical(enc2utf8(sent[length(sent)]), query)
+    expect_match(app_code_mirror(query), app_quote(query), fixed = TRUE)
+  }
+  expect_identical(app_parse_cell_progress(lines), list(done = 1L, total = 1L))
+  # The line that echoes the query goes without colour.
+  echoed <- grep("supercapacitor", lines, fixed = TRUE, value = TRUE)
+  expect_length(echoed, 5L)
+  expect_false(any(grepl("\033", echoed, fixed = TRUE)))
+  # Inside a word, as Persian writes one, it leaves the terminal its colour.
+  lines <- character()
+  harvest("\u0645\u06cc\u200c\u062e\u0648\u0627\u0646\u0645")
+  expect_match(lines[1L], "\033[34m", fixed = TRUE)
+})
+
+test_that("the harvest's worker prints each warning as it is raised", {
+  skip_if_not_installed("callr")
+  skip_on_cran()
+  # Base R holds warnings back to the end of a script, and prints only their
+  # number once there are more than ten, so a plan with six short cells lost
+  # their text from the live terminal. The worker runs here in a process of its
+  # own, with a stand-in for the package it calls.
+  log <- withr::local_tempfile()
+  callr::r(
+    function(worker) {
+      many <- function(...) for (i in 1:12) warning("cell ", i, " is short", call. = FALSE)
+      environment(worker) <- list2env(list(`::` = function(pkg, name) many))
+      worker("graphene", 2020, NULL, "STANDARD", "year", Inf, NULL, "test-key")
+    },
+    args = list(worker = app_fetch_worker), stderr = log
+  )
+  lines <- readLines(log)
+  expect_true(any(grepl("cell 1 is short", lines, fixed = TRUE)))
+  expect_true(any(grepl("cell 12 is short", lines, fixed = TRUE)))
 })
 
 test_that("the authors tab says when a STANDARD harvest names first authors only", {
@@ -719,6 +956,77 @@ test_that("the Retrieval card shows the cap note after a capped harvest", {
   })
 })
 
+test_that("a harvest starts with the token and the settings of the app's session", {
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("callr")
+  # callr hands its child none of the parent's options, so a token set as an
+  # option reached the size check and the comparison and never the harvest.
+  local_scopus_test_env()
+  given <- NULL
+  testthat::local_mocked_bindings(
+    r_bg = function(func, args, ...) {
+      given <<- args
+      list(is_alive = function() TRUE, kill = function() TRUE)
+    },
+    .package = "callr"
+  )
+  start <- function() {
+    shiny::testServer(app_server, {
+      app_test_inputs(session, query = "graphene")
+      session$setInputs(fetch = 1)
+    })
+    given
+  }
+  withr::local_options(scopusflow.inst_token = "invented-token", scopusflow.timeout = 5,
+                       scopusflow.max_tries = 2L, scopusflow.retry_backoff = NULL)
+  args <- start()
+  expect_true(all(names(args) %in% names(formals(app_fetch_worker))))
+  expect_identical(args$inst_token, "invented-token")
+  expect_setequal(names(args$settings), c("scopusflow.timeout", "scopusflow.max_tries"))
+  expect_identical(args$settings$scopusflow.timeout, 5)
+  # The key has its own argument, so no option carries it.
+  expect_false("test-key" %in% unlist(args$settings))
+  # With no token there is none to send.
+  withr::local_options(scopusflow.inst_token = NULL)
+  expect_null(start()$inst_token)
+})
+
+test_that("a short harvest ends in a warning, with a note that stays", {
+  skip_if_not_installed("shiny")
+  shown <- list()
+  testthat::local_mocked_bindings(
+    showNotification = function(ui, ..., duration = 5, type = "default") {
+      shown[[length(shown) + 1L]] <<- list(text = ui, type = type, duration = duration)
+    },
+    .package = "shiny"
+  )
+  # A worker that has just finished.
+  finished <- function(value) list(is_alive = function() FALSE, get_result = function() value)
+  shiny::testServer(app_server, {
+    app_test_inputs(session, query = "graphene")
+    rv$proc <- finished(list(records = app_short_records(), warnings = "Cell 1 is short."))
+    session$flushReact()
+    expect_identical(rv$status, "done")
+    expect_match(output$incomplete_note$html, "1 of 2 cells holds fewer", fixed = TRUE)
+    rv$proc <- finished(list(records = app_capped_records(), warnings = character()))
+    session$flushReact()
+    expect_null(output$incomplete_note)
+    # The demo worker returns its records alone.
+    rv$proc <- finished(example_records)
+    session$flushReact()
+    expect_identical(nrow(rv$records), nrow(example_records))
+    expect_null(output$incomplete_note)
+  })
+  expect_length(shown, 3L)
+  expect_identical(shown[[1]], list(
+    text = "Retrieved 30 records, but the harvest may be incomplete. Cell 1 is short.",
+    type = "warning", duration = NULL
+  ))
+  expect_identical(shown[[2]]$text, "Retrieved 30 records.")
+  expect_identical(shown[[3]], list(text = "Retrieved 138 records.", type = "message",
+                                    duration = 5))
+})
+
 test_that("Search record downloads the replayed record for demo records", {
   skip_if_not_installed("shiny")
   shiny::testServer(app_server, {
@@ -866,6 +1174,19 @@ test_that("the app sends the query it shows, trimmed", {
   # One count, then the reference and the term in each of the two years.
   expect_length(sent, 5L)
   expect_true(all(grepl("TITLE-ABS-KEY(graphene supercapacitor)", sent, fixed = TRUE)))
+})
+
+test_that("a zero-width character in a term does not stop a comparison", {
+  skip_if_not_installed("shiny")
+  # The progress messages echo each term, and a coloured one with a zero-width
+  # character as a word of its own ends in an internal error of cli's.
+  withr::local_options(cli.num_colors = 256L)
+  httr2::local_mocked_responses(function(req) mock_search_results(list(), total = 10L))
+  shiny::testServer(app_server, {
+    app_test_inputs(session, query = "graphene")
+    session$setInputs(cmp_terms = "machine \u200b learning", compare = 1)
+    expect_s3_class(rv$comparison, "scopus_comparison")
+  })
 })
 
 test_that("a harvest is started with the query trimmed", {

@@ -164,6 +164,53 @@ test_that("offset paging without a reported total runs until an empty page", {
   expect_equal(recs$doi, sprintf("10.1000/mock.%04d", 1:60))
 })
 
+test_that("a search without a reported total that reaches the ceiling says more may exist", {
+  local_scopus_test_env()
+  withr::local_options(scopusflow.hard_cap = 6L)
+  httr2::local_mocked_responses(
+    mock_capped_pages(cap = 2L, total = 20L, report_total = FALSE)
+  )
+  capped <- expect_warning(
+    recs <- scopus_fetch("anything", page_size = 2L),
+    class = "scopus_warning_capped"
+  )
+  expect_equal(nrow(recs), 6L)
+  expect_true(is.na(attr(recs, "total_results")))
+  expect_match(conditionMessage(capped), "stopped at the first 6 records, so more may exist",
+               fixed = TRUE)
+  expect_match(conditionMessage(capped), "Use scopus_fetch(cursor = TRUE)", fixed = TRUE)
+
+  # A cap the caller set at or below the ceiling is met in full.
+  expect_no_warning(scopus_fetch("anything", max_results = 6L, page_size = 2L))
+  # A set that ends below the ceiling ends on an empty page, and nothing is
+  # left behind.
+  httr2::local_mocked_responses(
+    mock_capped_pages(cap = 2L, total = 5L, report_total = FALSE)
+  )
+  expect_no_warning(scopus_fetch("anything", page_size = 2L))
+})
+
+test_that("a later page without an entry element ends the harvest, and it warns", {
+  # The page's header fields used to be taken for its records: blank rows
+  # brought the count up to the total, which silenced the shortfall warning.
+  local_scopus_test_env()
+  httr2::local_mocked_responses(function(req) {
+    q <- httr2::url_parse(req$url)$query
+    results <- list(`opensearch:totalResults` = "20", `opensearch:startIndex` = "0",
+                    link = list(), cursor = list(`@next` = "page-2"))
+    if (identical(q$start, "0") || identical(q$cursor, "*")) results$entry <- mock_entries(5L)
+    mock_json_response(list(`search-results` = results))
+  })
+  for (cursor in c(FALSE, TRUE)) {
+    expect_warning(
+      recs <- scopus_fetch("anything", page_size = 5L, cursor = cursor),
+      class = "scopus_warning_shortfall"
+    )
+    expect_equal(nrow(recs), 5L)
+    expect_false(anyNA(recs$doi))
+  }
+})
+
 test_that("a harvest short of the reported total warns", {
   local_scopus_test_env()
   # The server reports 40 records but serves 3 and then nothing.

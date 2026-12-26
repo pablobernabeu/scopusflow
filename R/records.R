@@ -8,8 +8,10 @@
 #' @param x For `scopus_records()`, a parsed `search-results` list (the value of
 #'   `httr2::resp_body_json(resp)[["search-results"]]`), a bare list of entry
 #'   objects or an existing `scopus_records` object, which is returned
-#'   unchanged. For `is_scopus_records()`, any object to test. For the
-#'   coercion methods, a `scopus_records` object.
+#'   unchanged. Any other data frame raises a `scopus_error_bad_input` error,
+#'   and [read_scopus_records()] reads a saved record table back. For
+#'   `is_scopus_records()`, any object to test. For the coercion methods, a
+#'   `scopus_records` object.
 #' @param query Optional character scalar recording the query that produced the
 #'   entries, kept in the `query` column for provenance.
 #' @param view Optional character scalar naming the Search API view the entries
@@ -216,9 +218,26 @@ is_scopus_records <- function(x) {
   inherits(x, "scopus_records")
 }
 
-# Extract the list of entries from any accepted input shape.
+# Extract the list of entries from any accepted input shape. A results object
+# without an `entry` element, which is one way of sending no records, holds
+# none, where its header fields would otherwise be read as entries.
 scopus_entries <- function(x) {
-  entries <- if (is.list(x) && !is.null(x[["entry"]])) x[["entry"]] else x
+  if (is.data.frame(x)) {
+    scopus_abort_bad_input(
+      paste0("`x` is a data frame, not a list of 'Scopus' entries. Read a saved ",
+             "record table back with read_scopus_records().")
+    )
+  }
+  if (is.list(x) && identical(names(x), "search-results")) {
+    x <- x[["search-results"]]
+  }
+  entries <- if (is.list(x) && "entry" %in% names(x)) {
+    x[["entry"]]
+  } else if (is.list(x) && scopus_is_results_header(names(x))) {
+    NULL
+  } else {
+    x
+  }
   if (is.null(entries)) {
     return(list())
   }
@@ -226,6 +245,13 @@ scopus_entries <- function(x) {
     scopus_abort_bad_input(
       "Cannot extract 'Scopus' entries from `x`. Provide a list or a `search-results` object."
     )
+  }
+  # A lone entry can arrive as a bare object, as Elsevier's JSON sends a one-item
+  # array. Its elements are then the entry's fields, plain values among them,
+  # where every element of a list of entries is a list itself.
+  scalar <- vapply(entries, function(v) is.atomic(v) && length(v) == 1L, logical(1))
+  if (!is.null(names(entries)) && any(scalar)) {
+    entries <- list(entries)
   }
   # Detect the empty-result sentinel: a lone entry carrying an `error` field and
   # no bibliographic identifier. A real single record can also carry a per-entry
@@ -235,6 +261,14 @@ scopus_entries <- function(x) {
     return(list())
   }
   entries
+}
+
+# Whether these are the names of a `search-results` object that came without its
+# entries. `link` is a field of an entry too, so it counts only beside nothing
+# but `cursor`.
+scopus_is_results_header <- function(fields) {
+  length(fields) > 0L &&
+    (any(startsWith(fields, "opensearch:")) || all(fields %in% c("link", "cursor")))
 }
 
 scopus_is_empty_sentinel <- function(entry) {
@@ -325,7 +359,7 @@ new_scopus_records <- function(cols, view = NULL, fields = "core") {
 scopus_entry_to_row <- function(entry, i, query, view = NULL, fields = "core") {
   id_raw <- scopus_field(entry, "dc:identifier")
   scopus_id <- if (is.na(id_raw)) NA_character_ else sub("^SCOPUS_ID:", "", id_raw)
-  date <- scopus_field(entry, "prism:coverDate")
+  date <- scopus_cover_date(entry)
   year <- scopus_parse_year(date)
   citations <- scopus_field(entry, "citedby-count")
   citations <- if (is.na(citations)) NA_integer_ else suppressWarnings(as.integer(citations))
@@ -438,9 +472,9 @@ scopus_warn_first_author_only <- function(x) {
 # arrives as an array of scalars, which jsonlite keeps as a list because the
 # response is parsed with simplifyVector = FALSE, is collapsed into one
 # semicolon-separated string rather than silently reduced to its first
-# element. None of the fields read here is sent that way. A field that is a list
-# of objects, such as the COMPLETE view's `author` array, is not a simple value
-# and is reported as missing.
+# element. A field that is a list of objects, such as the COMPLETE view's
+# `author` array, is not a simple value and is reported as missing. The cover
+# date can be sent that way, so scopus_cover_date() reads it.
 scopus_field <- function(entry, name) {
   if (!is.list(entry) || is.null(entry[[name]])) {
     return(NA_character_)
@@ -460,6 +494,18 @@ scopus_field <- function(entry, name) {
     return(NA_character_)
   }
   paste(as.character(val), collapse = "; ")
+}
+
+# An entry's cover date. It is a plain value as a rule, and the Search API can
+# also send it as a list of one object holding the date under "$". The first is
+# taken, as pybliometrics takes it for the Python twin.
+scopus_cover_date <- function(entry) {
+  value <- if (is.list(entry)) entry[["prism:coverDate"]] else NULL
+  if (is.list(value)) {
+    first <- scopus_listify(value)[1L][[1L]]
+    if (is.list(first)) entry[["prism:coverDate"]] <- first[["$"]]
+  }
+  scopus_field(entry, "prism:coverDate")
 }
 
 # The publication year is the leading four-digit run of `prism:coverDate`, and is
@@ -498,7 +544,8 @@ print.scopus_records <- function(x, ...) {
   # When the query is the same for every row, lift it into the header and hide
   # the column to keep the table readable.
   body <- x
-  q <- unique(x$query)
+  # A set cut to some columns can lack this one.
+  q <- if ("query" %in% names(x)) unique(x$query)
   if (length(q) == 1L && !is.na(q)) {
     scopus_print_line("query: {.val {q}}")
     body <- x[setdiff(names(x), "query")]

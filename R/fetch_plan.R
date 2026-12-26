@@ -41,7 +41,13 @@
 #'   same, for example on a full disk, gives a `scopus_warning_cache_unwritable`
 #'   warning, and the cell's records are kept in the result.
 #' @param resume Logical. When `TRUE` and `cache_dir` is set, a cell whose cache
-#'   file already exists is loaded from disk, sparing a second request.
+#'   file already exists is loaded from disk, sparing a second request. A cell
+#'   that came back short is served from its checkpoint as well, with the
+#'   warning it gave when it was fetched. It is not fetched again unasked,
+#'   since the API's total can stay above what the API returns, and each resume
+#'   would then spend the cell's requests again. The warning names the
+#'   checkpoint to delete to fetch that cell again. `resume = FALSE` fetches
+#'   every cell again.
 #' @param api_key,inst_token Optional credentials (see [scopus_has_key()]).
 #' @param verbose Logical. When `TRUE`, per-cell progress is reported.
 #' @param cursor Logical. When `TRUE`, each cell is retrieved with cursor-based
@@ -159,6 +165,15 @@ scopus_fetch_plan <- function(plan,
         if (verbose) cli::cli_inform("Cell {i}/{nrow(plan)}: loaded from cache.")
         results[[i]] <- scopus_serve_checkpoint(cached, max_results, fields)
         reported[i] <- scopus_reported_total(results[[i]])
+        # A cell that fell short when it was fetched is as short on every
+        # resume, so it gives the same warnings again.
+        held <- nrow(results[[i]])
+        if (paging == "offset") {
+          scopus_warn_capped(reported[i], held, max_results, caller = "plan")
+        }
+        at_ceiling <- paging == "offset" && held >= scopus_hard_cap()
+        scopus_warn_shortfall(i, held, reported[i], max_results,
+                              checkpoint = if (at_ceiling) NULL else cache_file)
         next
       } else {
         # A checkpoint that fits the request in every other respect failed on
@@ -193,7 +208,9 @@ scopus_fetch_plan <- function(plan,
     }
 
     if (verbose) {
-      cli::cli_inform("Cell {i}/{nrow(plan)}: fetching {.val {cell$query}} ({cell$date}).")
+      scopus_echo(cell$query, cli::cli_inform(
+        "Cell {i}/{nrow(plan)}: fetching {.val {cell$query}} ({cell$date})."
+      ))
     }
     date <- if (is.na(cell$date)) NULL else cell$date
     recs <- scopus_fetch_core(
@@ -245,20 +262,34 @@ scopus_reported_total <- function(recs) {
 # arrives as a merely small result set. `max_results` is exempt, since a cell
 # that stopped at a cap the caller set is short by request. The wording is
 # byte-identical to the warning the Python twin's fetch_plan() gives.
-scopus_warn_shortfall <- function(i, n, total, max_results) {
+#
+# `checkpoint` is the file a resumed cell was served from. Such a cell is served
+# short, with this warning, and not fetched again unasked: the API's total can
+# stay above what the API returns, and a cell in that state would spend its
+# requests on every resume. The warning names the file to delete, so one
+# cell can be fetched again where `resume = FALSE` would fetch them all. A cell
+# cut at the offset ceiling passes no `checkpoint`, since fetching it again
+# would stop at the same record.
+scopus_warn_shortfall <- function(i, n, total, max_results, checkpoint = NULL) {
   if (is.na(total) || n >= total) {
     return(invisible(NULL))
   }
   if (is.finite(max_results) && n >= max_results) {
     return(invisible(NULL))
   }
+  source <- if (is.null(checkpoint)) {
+    ""
+  } else {
+    sprintf(paste0(" The cell was served from the checkpoint %s. Delete that ",
+                   "file to fetch the cell again."), checkpoint)
+  }
   rlang::warn(
     sprintf(
       paste0("Cell %d retrieved %d record(s), but the Scopus API reports %s for ",
              "this query, so the harvest may be incomplete. Check the key's ",
              "remaining quota, and consider partitioning the plan by year so ",
-             "each cell is smaller."),
-      i, n, format(total, scientific = FALSE)
+             "each cell is smaller.%s"),
+      i, n, format(total, scientific = FALSE), source
     ),
     class = "scopus_warning_shortfall"
   )
@@ -282,10 +313,11 @@ scopus_cell_cache_name <- function(cell) {
 
 # The identity a checkpoint is written under, saved alongside the records so a
 # later resume can tell whether they still answer the question being asked.
-# `complete` records whether the cell ran to the end of its result set rather
-# than stopping at `max_results`: a cap that never bit leaves the checkpoint
-# usable however large a later request, while one that did truncate must be
-# refetched when more is asked for. `records_schema` records how the records
+# `complete` records whether the cell ran to its own end rather than stopping at
+# `max_results`, whether or not it holds as many records as the API reported,
+# which the resume compares for itself (see scopus_warn_shortfall()). A cap that
+# never bit leaves the checkpoint usable however large a later request, while one
+# that did truncate must be refetched when more is asked for. `records_schema` records how the records
 # were built (see scopus_records_schema()). `paging` records the mode, since an
 # offset-paged cell stops at the API's ceiling where a cursor-paged one does
 # not. The mode is also why `complete` may stand on an offset cell cut short
@@ -357,10 +389,13 @@ scopus_cell_cache_current <- function(cached, cell) {
 # request with its extra columns dropped (see scopus_serve_checkpoint()).
 scopus_cell_cache_fits <- function(cached, cell, max_results, paging = "offset",
                                    fields = "core") {
+  # Compared by their text alone: a plan or a checkpoint saved by an earlier
+  # version can carry the name its query had in the caller's vector.
+  query <- unname(cell$query)
   q <- if (is.data.frame(cached)) cached[["query"]] else NULL
   if (!is.null(q)) {
     q <- unique(q[!is.na(q)])
-    if (length(q) > 1L || (length(q) == 1L && !identical(q, cell$query))) {
+    if (length(q) > 1L || (length(q) == 1L && !identical(unname(q), query))) {
       return(FALSE)
     }
   }
@@ -375,7 +410,7 @@ scopus_cell_cache_fits <- function(cached, cell, max_results, paging = "offset",
   if (is.null(meta)) {
     return(TRUE)
   }
-  identical(meta$query, cell$query) &&
+  identical(unname(meta$query), query) &&
     identical(meta$date, cell$date) &&
     identical(meta$view, cell$view) &&
     identical(meta$page_size, cell$page_size) &&

@@ -27,11 +27,21 @@
 #'   the other inputs alone would misreport the set. The merge itself is
 #'   recorded in the `combined` attribute, a list of `n_in`
 #'   (records supplied), `n_out` (records kept), `n_removed`, `deduplicated`,
-#'   `rule` (the rule applied, `NA` when none was) and `doi_conflicts` (how
+#'   `rule` (the rule applied, `NA` when none was), `doi_conflicts` (how
 #'   many DOIs records with different identifiers share, `NA` when no rule was
-#'   applied). It is what lets [scopus_search_report()] state how many
-#'   duplicates were removed and how, so the PRISMA-S item is answered.
+#'   applied), `shared_dois` (those DOIs) and `filtered` (whether records had
+#'   been taken out of an input since it was retrieved or merged). It is what
+#'   lets [scopus_search_report()] state how many duplicates were removed and
+#'   how, so the PRISMA-S item is answered.
 #' @details
+#' Merging in steps gives the counts of one merge. An input that is itself a
+#' merged set counts in `n_in` with the records that were supplied to it, so
+#' the duplicates removed earlier are in `n_removed` too, and `rule` lists every
+#' rule applied, in order, ending in `NA` where the last merge kept every row.
+#' This holds for a set as it was merged. Where records have been taken out of a
+#' set since, by a filter for example, only the records it still holds are
+#' counted, and `filtered` is `TRUE`.
+#'
 #' De-duplication compares DOIs as [scopus_extract_dois()] does, without
 #' resolver prefixes such as `https://doi.org/` or `doi:` and ignoring case. It
 #' keeps the first record of each group, in the order the sets were given, and
@@ -92,13 +102,16 @@ scopus_combine <- function(..., dedupe = FALSE) {
     )
   }
   out <- scopus_bind_records(sets)
-  n_in <- nrow(out)
-  conflicts <- NA_integer_
+  earlier <- scopus_earlier_merges(sets)
+  n_in <- nrow(out) + earlier$n_removed
+  rules <- if (length(earlier$rules)) unique(c(earlier$rules, rule)) else rule
+  shared <- earlier$shared_dois
   if (!is.na(rule)) {
     groups <- scopus_dedupe_groups(out$scopus_id, out$doi, rule)
     out <- scopus_keep_records(out, !duplicated(groups$key))
-    conflicts <- groups$doi_conflicts
+    shared <- union(shared, groups$shared_dois)
   }
+  deduplicated <- !all(is.na(rules))
   # De-duplication is a PRISMA-S item in its own right (item 16), and the count
   # only exists at the moment the merge happens: afterwards nothing in the
   # result says how many rows went in. Recorded whether or not `dedupe` ran, so
@@ -109,11 +122,66 @@ scopus_combine <- function(..., dedupe = FALSE) {
     n_in = n_in,
     n_out = nrow(out),
     n_removed = n_in - nrow(out),
-    deduplicated = !is.na(rule),
-    rule = rule,
-    doi_conflicts = conflicts
+    deduplicated = deduplicated,
+    rule = rules,
+    doi_conflicts = if (deduplicated) length(shared) else NA_integer_,
+    shared_dois = shared,
+    filtered = earlier$filtered
   )
   out
+}
+
+# What the inputs of a merge recorded of the merges that made them: the
+# duplicates removed, the rules that matched them and the DOIs shared across
+# identifiers. A cumulative set is built by merging each update into the last
+# set, and the duplicates removed on the way are part of its record. A set that
+# has lost records since it was merged brings none of it, because its parts may
+# be merged again, and each would bring the same counts. `filtered` then says
+# that the count of records supplied leaves some out, as it does for a harvest
+# that has lost records since it was retrieved.
+scopus_earlier_merges <- function(sets) {
+  out <- list(n_removed = 0L, rules = character(), shared_dois = character(),
+              filtered = FALSE)
+  for (set in sets) {
+    merge <- attr(set, "combined")
+    if (is.null(merge)) {
+      out$filtered <- out$filtered || nrow(set) < scopus_records_retrieved(set)
+      next
+    }
+    out$filtered <- out$filtered || isTRUE(merge$filtered)
+    if (!identical(as.integer(merge$n_out), nrow(set))) {
+      out$filtered <- TRUE
+      next
+    }
+    out$n_removed <- out$n_removed + as.integer(merge$n_removed)
+    if (isTRUE(merge$deduplicated)) {
+      # A set merged by 0.4.0 or earlier records no rule, and had only this one.
+      rules <- merge$rule %||% "id_then_doi"
+      out$rules <- union(out$rules, rules[!is.na(rules)])
+      out$shared_dois <- union(out$shared_dois, merge$shared_dois)
+    }
+  }
+  out
+}
+
+# How many records the searches behind a set retrieved: the sum of its cells'
+# counts or, for a merged set, which has none, the records supplied to its
+# merges. A set that has been filtered since holds fewer. NA where records had
+# been taken out of a set before it was merged, since nothing then says how many
+# the searches retrieved. A set that records no count is taken as it was
+# retrieved.
+scopus_records_retrieved <- function(records) {
+  merge <- attr(records, "combined")
+  if (isTRUE(merge$filtered)) {
+    return(NA_integer_)
+  }
+  cells <- attr(records, "cell_totals")
+  retrieved <- if (is.data.frame(cells) && nrow(cells) > 0L) {
+    sum(cells$n_records)
+  } else {
+    merge$n_in
+  }
+  as.integer(max(nrow(records), retrieved, na.rm = TRUE))
 }
 
 #' @rdname scopus_combine
@@ -141,9 +209,9 @@ scopus_dedupe_rule <- function(dedupe, call = rlang::caller_env()) {
 }
 
 # One group key per record under `rule`: records with the same key are one
-# record, and the first of them is kept. `doi_conflicts` counts the DOIs that
+# record, and the first of them is kept. `shared_dois` are the DOIs that
 # records with two or more different identifiers carry, which the default rule
-# leaves unmerged and the search record reports. The Python twin's
+# leaves unmerged and the search record counts. The Python twin's
 # _record_groups() computes the same keys, so both twins keep the same rows.
 scopus_dedupe_groups <- function(ids, dois, rule) {
   n <- length(ids)
@@ -156,12 +224,12 @@ scopus_dedupe_groups <- function(ids, dois, rule) {
   }
   # A blank identifier is no identifier. A CSV written by the Python twin or by
   # a spreadsheet leaves the field empty, which read.csv() reads as "".
-  ids <- trimws(as.character(ids))
+  ids <- scopus_trim(as.character(ids))
   ids[!is.na(ids) & !nzchar(ids)] <- NA_character_
   dois <- tolower(scopus_tidy_dois(dois))
   both <- !is.na(ids) & !is.na(dois)
   owners <- lapply(split(ids[both], dois[both]), unique)
-  conflicts <- sum(lengths(owners) > 1L)
+  shared <- sort(as.character(names(owners)[lengths(owners) > 1L]), method = "radix")
   if (identical(rule, "id_or_shared_doi")) {
     key <- sprintf("row:%d", seq_len(n))
     has_doi <- !is.na(dois)
@@ -188,7 +256,7 @@ scopus_dedupe_groups <- function(ids, dois, rule) {
     }
     key <- sprintf("set:%d", label)
   }
-  list(key = key, doi_conflicts = conflicts)
+  list(key = key, shared_dois = shared)
 }
 
 # The records at `keep`, renumbered, with the attributes the merge gave them.

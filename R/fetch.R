@@ -10,7 +10,8 @@
 #'   offset-based paging, the 'Scopus' Search API refuses offsets of 5000 or
 #'   more, so a single query yields at most 5000 records. One that matches
 #'   more, with `max_results` above 5000, gives a `scopus_warning_capped`
-#'   warning. Set `cursor = TRUE`, or partition the search by year with
+#'   warning, and so does one that reaches 5000 records when the response gave
+#'   no total. Set `cursor = TRUE`, or partition the search by year with
 #'   [scopus_plan()], to go beyond that.
 #' @param page_size Integer number of records per page, or `NULL` (the
 #'   default) to use the most quota-efficient page the view allows (200 for
@@ -49,7 +50,8 @@
 #'   retrieval stopped at it. `plan` is the one-cell plan the call ran,
 #'   `scopus_plan(query, years, field, view, page_size, partition = "none")`, so
 #'   the search record states the field tag and the year limit the request
-#'   carried. These attributes survive a `.rds` round trip through
+#'   carried, and `cell_totals` holds what that cell retrieved, as in
+#'   [scopus_fetch_plan()]. These attributes survive a `.rds` round trip through
 #'   [write_scopus_records()] but not a `.csv` one, which carries columns only.
 #'   A retrieval that comes back with fewer records than the API reported
 #'   warns with a `scopus_warning_shortfall`, as each cell of
@@ -109,6 +111,12 @@ scopus_fetch <- function(query,
   # the records. The paging mode is not part of a plan, and `paging` records it.
   attr(records, "plan") <- scopus_new_plan(query, years, field, view, page_size,
                                            partition = "none")
+  # What that cell retrieved, as scopus_fetch_plan() records it, so that the
+  # search record can still give it once the set has been filtered.
+  attr(records, "cell_totals") <- tibble::tibble(
+    cell = 1L, date = attr(records, "plan")$date, n_records = nrow(records),
+    reported_total = as.numeric(attr(records, "total_results") %||% NA_real_)
+  )
   records
 }
 
@@ -127,9 +135,7 @@ scopus_warn_fetch_shortfall <- function(records, max_results) {
   if (is.finite(max_results) && n >= max_results) {
     return(invisible(NULL))
   }
-  # scopusflow.hard_cap is an internal test hook, not meant for users.
-  hard_cap <- as.integer(getOption("scopusflow.hard_cap", 5000L))
-  if (identical(attr(records, "paging"), "offset") && n >= hard_cap) {
+  if (identical(attr(records, "paging"), "offset") && n >= scopus_hard_cap()) {
     return(invisible(NULL))
   }
   rlang::warn(
@@ -142,6 +148,58 @@ scopus_warn_fetch_shortfall <- function(records, max_results) {
     ),
     class = "scopus_warning_shortfall"
   )
+}
+
+# The entries of one page. A page without an `entry` element holds none, so it
+# ends the paging as an empty page does.
+scopus_page_entries <- function(page) {
+  scopus_entries(list(entry = page[["entry"]]))
+}
+
+# The offset ceiling: the API refuses start >= 5000. scopusflow.hard_cap, an
+# internal test hook not meant for users, lets the tests lower it to keep them
+# fast.
+scopus_hard_cap <- function() {
+  as.integer(getOption("scopusflow.hard_cap", 5000L))
+}
+
+# Say that offset paging stops, or has stopped, at the API's ceiling. A search
+# whose total is known is judged by that total. One whose response gave no
+# total is judged by the records retrieved, since a harvest that reached the
+# ceiling without meeting an empty page may have left more behind.
+# `max_results` has to enter this: a caller who asked for no more records than
+# the ceiling gets exactly what they asked for, and telling them their
+# retrieval was truncated, and to restructure it, would be false.
+scopus_warn_capped <- function(total, fetched, max_results, caller = "fetch") {
+  hard_cap <- scopus_hard_cap()
+  reached <- if (is.na(total)) fetched >= hard_cap else total > hard_cap
+  if (!reached || max_results <= hard_cap) {
+    return(invisible(NULL))
+  }
+  # A plan cell is already one partition, a single year under the
+  # partitioning the documentation recommends, so advice to partition by year
+  # would send the caller round in a circle. The plan's own cursor mode
+  # retrieves the whole cell and keeps its checkpoint.
+  remedy <- if (identical(caller, "plan")) {
+    "Use scopus_fetch_plan(plan, cursor = TRUE) to retrieve the whole cell."
+  } else {
+    paste0("Use scopus_fetch(cursor = TRUE), or partition by year with ",
+           "scopus_plan(), to go further.")
+  }
+  text <- if (is.na(total)) {
+    sprintf(
+      paste0("The 'Scopus' API gave no total for this query, and offset paging ",
+             "stopped at the first %d records, so more may exist. %s"),
+      hard_cap, remedy
+    )
+  } else {
+    sprintf(
+      paste0("This query matches %s records, but the 'Scopus' API returns at ",
+             "most the first %d under offset paging. %s"),
+      format(total, big.mark = ","), hard_cap, remedy
+    )
+  }
+  rlang::warn(text, class = "scopus_warning_capped")
 }
 
 # Internal pagination engine shared by scopus_fetch() and scopus_fetch_plan().
@@ -159,9 +217,7 @@ scopus_fetch_core <- function(wrapped, date, view, page_size, max_results,
       verbose = verbose, fields = fields
     ))
   }
-  # The API refuses start >= 5000. scopusflow.hard_cap, an internal test hook
-  # not meant for users, lets the tests lower the ceiling to keep them fast.
-  hard_cap <- as.integer(getOption("scopusflow.hard_cap", 5000L))
+  hard_cap <- scopus_hard_cap()
 
   fetch_page <- function(start, count) {
     scopus_search_page(
@@ -176,34 +232,12 @@ scopus_fetch_core <- function(wrapped, date, view, page_size, max_results,
   first <- fetch_page(0L, first_count)
   total <- scopus_total_results(first)
   quota <- attr(first, "quota")
-  pages <- list(scopus_entries(first))
+  pages <- list(scopus_page_entries(first))
   fetched <- length(pages[[1]])
 
   known_total <- !is.na(total)
-  # `max_results` has to enter this: a caller who asked for fewer records than
-  # the ceiling gets exactly what they asked for, and telling them their
-  # retrieval was truncated, and to restructure it, would be false.
-  capped <- known_total && total > hard_cap && max_results > hard_cap
-  if (capped) {
-    # A plan cell is already one partition, a single year under the
-    # partitioning the documentation recommends, so advice to partition by year
-    # would send the caller round in a circle. The plan's own cursor mode
-    # retrieves the whole cell and keeps its checkpoint.
-    remedy <- if (identical(caller, "plan")) {
-      "Use scopus_fetch_plan(plan, cursor = TRUE) to retrieve the whole cell."
-    } else {
-      paste0("Use scopus_fetch(cursor = TRUE), or partition by year with ",
-             "scopus_plan(), to go further.")
-    }
-    rlang::warn(
-      sprintf(
-        paste0("This query matches %s records, but the 'Scopus' API returns at ",
-               "most the first %d under offset paging. %s"),
-        format(total, big.mark = ","), hard_cap, remedy
-      ),
-      class = "scopus_warning_capped"
-    )
-  }
+  # A total above the ceiling is announced before the paging it cuts short.
+  if (known_total) scopus_warn_capped(total, fetched, max_results, caller)
 
   # How many to aim for: the reported total when known, otherwise page up to
   # the ceiling and let an empty page end the harvest.
@@ -225,13 +259,17 @@ scopus_fetch_core <- function(wrapped, date, view, page_size, max_results,
     count <- min(page_size, to_fetch - fetched)
     page <- fetch_page(start, count)
     quota <- attr(page, "quota")
-    entries <- scopus_entries(page)
+    entries <- scopus_page_entries(page)
     if (length(entries) == 0L) break
     pages[[length(pages) + 1L]] <- entries
     fetched <- fetched + length(entries)
     if (verbose) cli::cli_inform("  {fetched}/{to_fetch} retrieved.")
     start <- start + length(entries)
   }
+
+  # Without a total, only the records retrieved can show that the ceiling
+  # ended the harvest.
+  if (!known_total) scopus_warn_capped(total, fetched, max_results, caller)
 
   # Concatenate entries once, then normalise a single time.
   all_entries <- unlist(pages, recursive = FALSE)
@@ -306,7 +344,7 @@ scopus_fetch_cursor <- function(wrapped, date, view, page_size, max_results,
     )
     if (is.na(total)) total <- scopus_total_results(results)
     quota <- attr(results, "quota")
-    entries <- scopus_entries(results)
+    entries <- scopus_page_entries(results)
     if (length(entries) == 0L) break
     pages[[length(pages) + 1L]] <- entries
     fetched <- fetched + length(entries)

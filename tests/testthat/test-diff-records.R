@@ -108,3 +108,9 @@ test_that("the record diff handles empty pulls and refuses anything but records"
   expect_error(scopus_diff_records(empty, data.frame(title = "x")),
                class = "scopus_error_bad_input")
 })
+
+test_that("the record diff takes a title of white space for none, as the Python twin does", {
+  old <- data.frame(scopus_id = "1", title = "A title")
+  new <- data.frame(scopus_id = "1", title = "\u00a0")
+  expect_identical(scopus_diff_records(old, new)$title, "A title")
+})

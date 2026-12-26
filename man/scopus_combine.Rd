@@ -36,10 +36,12 @@ it, as a set read back from a \code{.csv} file cannot, since a value drawn from
 the other inputs alone would misreport the set. The merge itself is
 recorded in the \code{combined} attribute, a list of \code{n_in}
 (records supplied), \code{n_out} (records kept), \code{n_removed}, \code{deduplicated},
-\code{rule} (the rule applied, \code{NA} when none was) and \code{doi_conflicts} (how
+\code{rule} (the rule applied, \code{NA} when none was), \code{doi_conflicts} (how
 many DOIs records with different identifiers share, \code{NA} when no rule was
-applied). It is what lets \code{\link[=scopus_search_report]{scopus_search_report()}} state how many
-duplicates were removed and how, so the PRISMA-S item is answered.
+applied), \code{shared_dois} (those DOIs) and \code{filtered} (whether records had
+been taken out of an input since it was retrieved or merged). It is what
+lets \code{\link[=scopus_search_report]{scopus_search_report()}} state how many duplicates were removed and
+how, so the PRISMA-S item is answered.
 }
 \description{
 Binds several \link{scopus_records} objects into a single one, renumbering
@@ -49,6 +51,14 @@ entry numbers. \code{c()} on record sets calls \code{scopus_combine()}, so it re
 in the same way and, unless it is given \code{dedupe}, keeps every row.
 }
 \details{
+Merging in steps gives the counts of one merge. An input that is itself a
+merged set counts in \code{n_in} with the records that were supplied to it, so
+the duplicates removed earlier are in \code{n_removed} too, and \code{rule} lists every
+rule applied, in order, ending in \code{NA} where the last merge kept every row.
+This holds for a set as it was merged. Where records have been taken out of a
+set since, by a filter for example, only the records it still holds are
+counted, and \code{filtered} is \code{TRUE}.
+
 De-duplication compares DOIs as \code{\link[=scopus_extract_dois]{scopus_extract_dois()}} does, without
 resolver prefixes such as \verb{https://doi.org/} or \verb{doi:} and ignoring case. It
 keeps the first record of each group, in the order the sets were given, and

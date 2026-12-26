@@ -124,10 +124,12 @@ its nudged label would cut across the neighbouring labels' text. Spreading
 against the rendered text height keeps labels legible in any figure tall enough
 to stack them,
 including the app's short result card, where a gap fixed as a fraction of the
-data range at build time overlapped. Beyond what fits one line per topic in a
-short panel the function still falls back to the legend. This needs only `grid`,
-which ships with R and is already attached by ggplot2, so it adds no external
-dependency. The dependencies ggrepel, directlabels and scales were considered
+data range at build time overlapped. The same method wraps a label wider than
+the margin. Beyond what fits in a short panel, or beyond eight topics, the
+function still falls back to the legend, whose columns are set to fit a figure 5
+inches wide, because ggplot2 does not wrap a legend to the page. This needs only
+`grid`, which ships with R and is already attached by ggplot2, so it adds no
+external dependency. The dependencies ggrepel, directlabels and scales were considered
 for labelling and formatting and rejected, since the same results, including
 this device-aware de-collision, are reachable within ggplot2 and base grid, and
 the package keeps its imports small. ggrepel would also make the figure depend
@@ -238,14 +240,21 @@ article gives the recipe meanwhile.
 Responses are parsed with `simplifyVector = FALSE`, so a field that arrives as
 an array is kept as a list. `scopus_field()` collapses an array of scalars to a
 semicolon-separated string, where keeping its first element would lose the
-rest. None of the fields the records read is sent that way. `dc:creator` in
-particular is one name, the first author, under either view, and the author
-list exists only under `COMPLETE` (see *Authors: the first author or the author
-list* below).
+rest. The cover date can arrive as a list of one object holding the date under
+`$`, a shape pybliometrics reads by name, so `scopus_cover_date()` takes the
+first date there, as pybliometrics does. None of the other fields the records
+read is known to be sent as an array. `dc:creator` in particular is one name, the
+first author, under either view, and the author list exists only under
+`COMPLETE` (see *Authors: the first author or the author list* below).
 The empty-result sentinel is recognised only when an entry carries an `error` field
 *and* no identifier, so a real record with a per-entry error annotation is not
 dropped. Totals are carried as doubles, since broad queries can report billions of
 matches that would overflow a 32-bit integer to `NA` and suppress the cap warning.
+A reply that holds records and no total keeps its records, and the total is `NA`.
+The Python twin cannot do the same. pybliometrics reads an absent total as 0 and
+drops the records, and its public methods do not tell the two apart, so that twin
+reports a search that matched nothing. Its documentation says so. Both twins are
+held to this by `tests/testthat/fixtures/search-replies.json`.
 The cap warning itself is conditioned on `max_results` as well as the total, so a
 caller who asked for fewer records than the ceiling and received exactly that is
 not told their retrieval was truncated. Every request carries a transfer timeout,
@@ -601,6 +610,16 @@ reproducible-code, progress-parsing and ANSI-to-HTML helpers are factored into
 `app-helpers.R` so they are unit-tested offline. The reactive layer around them
 is not.
 
+The worker returns its records in a list, beside the messages of the two
+conditions that say records are missing, `scopus_warning_capped` and
+`scopus_warning_shortfall`. The app announces a harvest that raised one as
+possibly incomplete. The messages are not an attribute of the records, which
+would carry them into the exported RDS file. A checkpoint warning reaches the
+live terminal alone, since the refetched cell is whole. The lasting note in the
+Retrieval card reads each cell's own totals, so it also covers cells resumed
+from checkpoints, which warn about nothing. A cell whose total the API left out
+is not judged. The Python app follows the same rule with the same wording.
+
 On the key: it is held only in the session, never written by app code to the
 log, the generated script or the cache path. The terminal panel HTML-escapes its
 content in both the coloured and plain branches, so a query echoed into the log
@@ -610,6 +629,11 @@ temp file when launching the child. That is tolerated because the app is local
 and the file is the user's own and transient; the alternative of passing the key
 through the child's environment was rejected as it would lengthen the exposure
 window in the process environment without a net gain on a single-user machine.
+An institutional token is passed and exposed in the same way. The child has none
+of its parent's options, so a token set as `scopusflow.inst_token`, as the
+documentation allows, would otherwise reach the size check and the comparison
+and not the harvest. The options for the timeout and the retries are passed for
+the same reason.
 The app's interface packages (`shiny`, `bslib`, `callr`, `fansi`) stay in
 Suggests and are required only inside `run_app()`.
 
@@ -949,6 +973,18 @@ capped exploratory run poisoned the full harvest that followed. The manifest
 records whether the cap actually bit. One that never did leaves the checkpoint
 usable for any later request, so the common case costs no extra quota.
 
+A cell that came back shorter than the API reported is checkpointed and served
+like any other, with its warning repeated each time. Fetching it again on every
+resume was considered and rejected. The API's total can stay above what the API
+returns, and such a cell would spend its requests on every resume without ever
+being finished, in a harvest that otherwise resumes offline. The repeated
+warning names the checkpoint to delete, which fetches that one cell again where
+`resume = FALSE` would fetch them all. An offset cell cut at the 5000-record
+ceiling repeats its capped warning too, and names no file, since fetching it
+again would stop at the same record. A row of `scopus_abstract()` whose
+reference list is shorter than its document's count follows the same rule, and
+the Python twin does the same in both places.
+
 A checkpoint without a manifest is served as before when the query in its
 records matches the cell. An empty one is served too, since it has no query
 values to contradict the cell. That branch is kept for files this package did
@@ -1193,7 +1229,8 @@ warns on a cell that came back shorter than the API said it should, which closes
 a parity gap: the Python twin has warned on a shortfall since 0.3.0 and the
 warning text is byte-identical between them. `scopus_combine()` records `n_in`,
 `n_out`, `n_removed` and `deduplicated`, a count that exists only at the moment
-of the merge. Retrievals also record `paging`, since an offset-paged query stops
+of the merge. A merge of merged sets adds up what they recorded, so a
+cumulative set built in steps has the counts of one merge. Retrievals also record `paging`, since an offset-paged query stops
 at the API's ceiling where a cursor-paged one does not, and the record has to
 say which was used.
 
@@ -1205,14 +1242,23 @@ host language; both suites evaluate the snippet they emit over a grid of plans
 and assert it rebuilds an identical plan, which is the executable form of the
 report's central claim.
 
+The records retrieved and the records in the set are two counts, since a set
+is often filtered before it is written up. The record takes the first from the
+cells' own counts, or from the records supplied to a merge, and gives the
+second on a line of its own where the two differ. Taking the row count for the
+number retrieved would call a complete harvest incomplete once it was
+screened. A set filtered before it was merged is the one case that leaves the
+number retrieved unrecorded. Its earlier counts cannot be added up, because two
+parts of one harvest, merged again, would each bring the whole count.
+
 The same honesty rule settles four further details. Without a plan, the year
 limit is unrecorded, not absent, since this package sends the year as the
 request's `date` parameter, which the records never see. The cell then reads
 "year limit unrecorded", and item 8 stays with the author, since the expression
 is recorded but the field tag and limits it was sent with are not.
-`scopus_fetch()` therefore attaches the one-cell plan it ran, and a one-cell
-plan takes the set's own counts, since it stands for the one search they come
-from. Years are read back from the cells' limits, and year cells with gaps
+`scopus_fetch()` therefore attaches the one-cell plan it ran, with that cell's
+counts, and a one-cell plan given for a set without cell counts takes the set's
+own, since it stands for the one search they come from. Years are read back from the cells' limits, and year cells with gaps
 between them are listed ("2015, 2020 and 2025"), because a span over the gaps
 would claim years no cell searched. Within such a list, a run of three or more
 years is still written as a span, so that a decade is not spelled out year by

@@ -45,13 +45,14 @@ A list of class \code{scopus_search_report}, returned invisibly when
 \code{years}, \code{years_run} (the years of the cells a stopped harvest ran),
 \code{cells} (a tibble of \code{cell}, \code{limit}, \code{n_records} and \code{reported_total}),
 \code{searched_at} and \code{searched_until} (the earliest and latest retrieval
-times), \code{version}, \code{n_records}, \code{n_with_doi}, \code{reported_total},
+times), \code{version}, \code{n_records} (the records in the set), \code{n_retrieved}
+(the records the search retrieved), \code{n_with_doi}, \code{reported_total},
 \code{cells_reported} (how many cells reported a total), \code{stopped_early},
 \code{cells_planned}, \code{cells_run}, \code{not_run} (the cells a stopped harvest never
 reached), \code{records_combined}, \code{duplicates_removed},
 \code{deduplicated}, \code{dedupe_rule} and \code{doi_conflicts} (the rule
-\code{\link[=scopus_combine]{scopus_combine()}} matched records by, and the DOIs it left shared across
-identifiers), \code{snippet} and \code{prisma} (a tibble of \code{item}, \code{name},
+\code{\link[=scopus_combine]{scopus_combine()}} matched records by, or the rules where merges differed,
+and the DOIs it left shared across identifiers), \code{snippet} and \code{prisma} (a tibble of \code{item}, \code{name},
 \code{source} and \code{note}). A field the objects do not record is \code{NA}.
 
 \code{format()} returns a length-one character string.
@@ -78,7 +79,11 @@ The number of records the API reported as matching is what the cells
 recorded (the \code{cell_totals} attribute \code{\link[=scopus_fetch_plan]{scopus_fetch_plan()}} attaches, or,
 for a set from a single search, its \code{total_results}), never an inference
 from the number of rows, and it is given overall only when every cell
-reported one. The duplicates removed are those \code{\link[=scopus_combine]{scopus_combine()}} recorded
+reported one. The number retrieved is likewise what the cells or the merge
+recorded, so a set can be filtered before it is reported. The record then
+also says how many records the set holds. Where records were taken out of a
+set before it was merged, the number retrieved is unrecorded, so merge first
+and filter afterwards. The duplicates removed are those \code{\link[=scopus_combine]{scopus_combine()}} recorded
 removing, matched by the rule it recorded. Where an attribute is absent, as
 it is for a set read back from a \code{.csv}, for the bundled corpus and for a
 cell resumed from a checkpoint written before these attributes existed, the

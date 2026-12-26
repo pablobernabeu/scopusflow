@@ -174,7 +174,9 @@ app_code_mirror <- function(query,
 
   # Everything is saved before anything is plotted. autoplot() needs ggplot2,
   # which scopusflow only suggests, so a script that plotted first stopped on a
-  # machine without it before saving the records it had paid for.
+  # machine without it before saving the records it had paid for. The plotting
+  # functions also refuse a harvest or a comparison with nothing to draw, so
+  # each plot is guarded on both counts, and the script runs to its end.
   lines <- c(
     header,
     "",
@@ -202,16 +204,18 @@ app_code_mirror <- function(query,
     "scopus_search_report(records, file = \"scopus-search-record.md\")",
     "",
     "# Inspect the most frequent values, and plot the records per year when",
-    "# ggplot2 is installed.",
+    "# ggplot2 is installed and the search matched something.",
     sprintf("scopus_top(records, by = %s)", app_quote(by)),
-    "if (requireNamespace(\"ggplot2\", quietly = TRUE)) ggplot2::autoplot(records)"
+    "if (requireNamespace(\"ggplot2\", quietly = TRUE) && any(!is.na(records$year))) {",
+    "  ggplot2::autoplot(records)",
+    "}"
   )
 
   # When comparison terms are set and a span is available, append a runnable
   # topic-comparison block reflecting the chosen terms and toggles. The span is
   # the one the app compares over, so with the partition off the block still
   # appears, over `compare_years`.
-  terms <- if (is.null(compare_terms)) character() else trimws(compare_terms)
+  terms <- if (is.null(compare_terms)) character() else scopus_trim(compare_terms)
   terms <- terms[nzchar(terms)]
   cmp_years_code <- app_years_code(compare_years) %||% years_code
   if (length(terms) > 0L && !is.null(cmp_years_code)) {
@@ -238,7 +242,14 @@ app_code_mirror <- function(query,
       "# of it (one count request per term per year, plus one per year for the",
       "# reference topic).",
       sprintf("cmp <- scopus_compare_topics(%s)", app_args(cmp_args)),
-      sprintf("plot_scopus_comparison(%s)", paste(plot_args, collapse = ", "))
+      "write.csv(cmp, \"scopus-comparison.csv\", row.names = FALSE)",
+      "",
+      "# Plot the shares when ggplot2 is installed and there are any. A search",
+      "# that matched nothing has none.",
+      "shares <- cmp$comparison_percentage[cmp$query_type == \"comparison\"]",
+      "if (requireNamespace(\"ggplot2\", quietly = TRUE) && any(!is.na(shares))) {",
+      sprintf("  plot_scopus_comparison(%s)", paste(plot_args, collapse = ", ")),
+      "}"
     )
   }
   paste(lines, collapse = "\n")
@@ -355,6 +366,62 @@ app_cap_note <- function(records) {
   )
 }
 
+# What the app says of the cells that hold fewer records than the API reported
+# for them, or NULL when there are none. A cell whose total the API left out
+# cannot be judged, so it counts as whole. A cell stopped by the record cap is
+# short by request, and app_cap_note() covers it. The counts come from the
+# records, so a cell resumed from its checkpoint, which raises no warning, is
+# included.
+app_short_cells_text <- function(records) {
+  cells <- if (is.null(records)) NULL else attr(records, "cell_totals")
+  if (is.null(cells)) {
+    return(NULL)
+  }
+  n <- cells$n_records
+  reported <- cells$reported_total
+  cap <- attr(records, "max_results") %||% NA_real_
+  short <- !is.na(n) & !is.na(reported) & n < reported &
+    !scopus_report_capped(cells, cap)
+  if (!any(short)) {
+    return(NULL)
+  }
+  one <- sum(short) == 1L
+  sprintf(
+    "%s of %s %s fewer records than the Scopus API reports for %s (%s of %s).",
+    scopus_report_count(sum(short)), scopus_report_cells_text(nrow(cells)),
+    if (one) "holds" else "hold", if (one) "it" else "them",
+    scopus_report_count(sum(n[short])), scopus_report_count(sum(reported[short]))
+  )
+}
+
+# The note that stays in the Retrieval card while records known to be short of
+# the search are on screen, or NULL when none is needed. The Python twin shows
+# the same note above its record table.
+app_incomplete_note <- function(records) {
+  short <- app_short_cells_text(records)
+  if (is.null(short)) {
+    return(NULL)
+  }
+  paste("The harvest may be incomplete.", short, "The figure by year counts the",
+        "records retrieved, not publications per year.")
+}
+
+# The notification shown when a harvest ends, with its type. `warned` holds the
+# completeness warnings the harvest raised, and the notice names the first. A
+# harvest resumed from checkpoints raises none for the cells it loads, so their
+# totals are read as well. Mirrors the Python app's app_fetch_notice().
+app_fetch_notice <- function(records, warned = character()) {
+  retrieved <- sprintf("Retrieved %s records", scopus_report_count(nrow(records)))
+  reasons <- c(warned, app_short_cells_text(records))
+  if (length(reasons) == 0L) {
+    return(list(text = paste0(retrieved, "."), type = "message"))
+  }
+  list(
+    text = sprintf("%s, but the harvest may be incomplete. %s", retrieved, reasons[[1L]]),
+    type = "warning"
+  )
+}
+
 # The count requests a topic comparison makes. scopus_compare_topics() counts
 # the reference in every year as well as each term, so `n_terms` terms over
 # `n_years` years cost (n_terms + 1) * n_years requests.
@@ -374,6 +441,15 @@ app_comparison_note <- function(n_terms, n_years) {
     n_years, if (n_years == 1L) "" else "s", n,
     if (n > 80L) " Consider fewer terms or years." else ""
   )
+}
+
+# The options that shape a request, as set in this session, for the harvest's
+# worker to set in its own. The size check and the comparison run in the app's
+# process and read them there. An option left unset is left out, so the worker
+# keeps the package's default.
+app_request_settings <- function() {
+  shared <- c("scopusflow.timeout", "scopusflow.max_tries", "scopusflow.retry_backoff")
+  options()[intersect(shared, names(options()))]
 }
 
 # The notification for a harvest whose background worker failed. callr wraps
@@ -397,9 +473,9 @@ app_fetch_failure_message <- function(err) {
 # scopus_compare_topics() does, so the demo object is indistinguishable in shape
 # from a real one.
 app_demo_comparison <- function(reference, terms, years) {
-  reference <- trimws(reference %||% "")
+  reference <- scopus_trim(reference %||% "")
   if (!nzchar(reference)) reference <- "reference topic"
-  terms <- trimws(terms)
+  terms <- scopus_trim(terms)
   terms <- terms[nzchar(terms)]
   if (length(terms) == 0L) terms <- "comparison term"
   years <- sort(unique(as.integer(years)))
@@ -427,8 +503,9 @@ app_demo_comparison <- function(reference, terms, years) {
   ord <- order(
     out$query_type != "reference",
     -out$average_comparison_percentage,
-    out$abridged_query,
-    out$year
+    enc2utf8(out$abridged_query),
+    out$year,
+    method = "radix"
   )
   out <- out[ord, ]
   rownames(out) <- NULL

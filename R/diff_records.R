@@ -99,7 +99,7 @@ scopus_diff_records <- function(old, new) {
   # The first value each group's rows give on one side, NA where none does.
   first_value <- function(values, side) {
     given <- keyed & side & !is.na(values)
-    if (is.character(values)) given <- given & nzchar(trimws(values))
+    if (is.character(values)) given <- given & nzchar(scopus_trim(values))
     values[given][match(groups, key[given])]
   }
   # The later retrieval's value where it gives one, the earlier one's if not.

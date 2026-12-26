@@ -120,7 +120,8 @@ confirmed. Paging stops on an empty page, on a page that adds no new
 reference or after as many pages as the first page's length implies, so
 neither numbering can make it loop or repeat references. When the number
 of references held still differs from the document's reported count, a
-\code{scopus_warning_incomplete_references} warning says so. An
+\code{scopus_warning_incomplete_references} warning says so, and says so again
+whenever the row is served from its checkpoint. An
 identifier whose later page fails is a failed retrieval: it gets a row of
 \code{NA}s with a warning and is not checkpointed.
 
