@@ -328,6 +328,13 @@ test_that("a CSV that is not UTF-8 is refused before anything is read from it", 
   save_as("doi,title\n10.1/a,A\n", "UTF-16LE", mark = as.raw(c(0xff, 0xfe)))
   refused()
   withr::with_locale(c(LC_CTYPE = "C"), refused())
+  # Under this option, R converts what a text connection reads, and stops at the
+  # first invalid byte with a warning alone.
+  save_as("doi,title\n10.1/a,A\n10.1/b,Müller\n10.1/c,C\n", "latin1")
+  withr::with_options(list(encoding = "UTF-8"), refused())
+  # A null byte does not hide the rest of its line.
+  writeBin(c(charToRaw("doi,title\n10.1/a,A"), as.raw(c(0x00, 0xfc)), charToRaw("\n")), path)
+  refused()
   # The same text saved as UTF-8 reads.
   save_as("doi,title,note\n10.1/a,Müller title,été\n", "UTF-8")
   back <- read_scopus_records(path)

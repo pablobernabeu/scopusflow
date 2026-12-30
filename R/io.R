@@ -164,9 +164,14 @@ read_scopus_records <- function(path) {
 # Refuse a file that is not UTF-8, such as one that spreadsheet software saved
 # in a Windows encoding. R reads it without a message, and the invalid text in a
 # title or a name then stops an export with an untyped error. The Python twin
-# writes the same message.
+# writes the same message. The connection is binary, because a text one follows
+# options(encoding =), and R then converts the file and stops reading at the
+# first invalid byte. A null byte is skipped, since it would hide the rest of
+# its line.
 scopus_check_utf8 <- function(path, call = rlang::caller_env()) {
-  if (all(validUTF8(readLines(path, warn = FALSE)))) {
+  con <- file(path, open = "rb")
+  on.exit(close(con))
+  if (all(validUTF8(readLines(con, warn = FALSE, skipNul = TRUE)))) {
     return(invisible(path))
   }
   scopus_abort_bad_input(
