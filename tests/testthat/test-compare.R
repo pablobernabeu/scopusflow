@@ -167,6 +167,24 @@ test_that("the reference and the terms are sent and labelled without outer white
   expect_length(sent, 0L)
 })
 
+test_that("a term that repeats another once trimmed is counted once", {
+  local_scopus_test_env()
+  sent <- character()
+  httr2::local_mocked_responses(function(req) {
+    sent <<- c(sent, httr2::url_parse(req$url)$query$query)
+    mock_search_results(list(), total = 10L)
+  })
+  cmp <- scopus_compare_topics("graphene", c("oxide", "carbon", "oxide ", "oxide"),
+                               years = 2019:2020)
+  expect_identical(sent, rep(c("graphene", "(graphene) AND (oxide)",
+                               "(graphene) AND (carbon)"), each = 2L))
+  expect_identical(cmp$abridged_query, rep(c("graphene", "carbon", "oxide"), each = 2L))
+  # Two sets of rows under one label doubled the count beside the topic.
+  skip_if_not_installed("ggplot2")
+  p <- plot_scopus_comparison(cmp)
+  expect_identical(levels(p$data$label), c("carbon (n = 20)", "oxide (n = 20)"))
+})
+
 test_that("a missing total is recorded as NA with a warning", {
   local_scopus_test_env()
   httr2::local_mocked_responses(function(req) {

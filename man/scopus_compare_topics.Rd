@@ -24,7 +24,8 @@ reference (for example \code{c("effect size", "Bayesian")}). Each is joined to
 the reference as \verb{(reference) AND (term)}, after \code{field} has wrapped each
 side. A reference containing OR or AND NOT therefore keeps its meaning, and
 every comparison set is a subset of the reference. The reference and the
-terms are trimmed of white space first, as \code{\link[=scopus_query]{scopus_query()}} trims its terms.}
+terms are trimmed of white space first, as \code{\link[=scopus_query]{scopus_query()}} trims its terms,
+and a term that then repeats another is dropped.}
 
 \item{years}{Integer vector of publication years, each counted on its own
 (for example \code{2015:2020}), so \code{c(2015, 2020)} counts those two years alone,
@@ -65,9 +66,9 @@ growing or shrinking within a literature.
 
 This performs one count request per year for the reference topic and one per
 term per year, \code{(length(comparison_terms) + 1) * length(years)} requests in
-all. It therefore requires a valid API key and internet access. The
-\emph{API access} section of \code{\link[=scopus_count]{scopus_count()}} gives the details. A modest number
-of terms and years keeps the call within quota.
+all when no term is repeated. It therefore requires a valid API key and
+internet access. The \emph{API access} section of \code{\link[=scopus_count]{scopus_count()}} gives the
+details. A modest number of terms and years keeps the call within quota.
 }
 
 \examples{

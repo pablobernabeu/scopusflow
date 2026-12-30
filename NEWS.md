@@ -101,9 +101,16 @@
   names the year in the caption, where it shaded a value between the
   neighbouring years. It marks whole counts only, as does `autoplot()` of a
   record set.
-* `scopus_compare_topics()` and `scopus_intersections()` trim a no-break space
-  from their terms, where 'carbon' followed by one became a topic of its own.
-  `scopus_abstract()` and the field tags are trimmed in the same way.
+* `scopus_compare_topics()` trims all white space around the reference and the
+  terms, where it sent and labelled them as given. The `query` and
+  `abridged_query` columns therefore change for a reference or a term with a
+  space, a tab, a line break or a no-break space at either end.
+* `scopus_compare_topics()` counts a repeated term once, where each repeat cost
+  its requests again and multiplied the count that `plot_scopus_comparison()`
+  gives the topic.
+* `scopus_intersections()` trims a no-break space from its concepts, where it
+  sent one as part of the query. `scopus_abstract()` and the field tags are
+  trimmed in the same way.
 * `scopus_compare_topics()` breaks ties in byte order, where the order of the
   rows and the colours of the figure followed the locale.
 * A query or a title in which a zero-width character stands as a word of its

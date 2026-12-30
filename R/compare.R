@@ -13,7 +13,8 @@
 #'   the reference as `(reference) AND (term)`, after `field` has wrapped each
 #'   side. A reference containing OR or AND NOT therefore keeps its meaning, and
 #'   every comparison set is a subset of the reference. The reference and the
-#'   terms are trimmed of white space first, as [scopus_query()] trims its terms.
+#'   terms are trimmed of white space first, as [scopus_query()] trims its terms,
+#'   and a term that then repeats another is dropped.
 #' @param years Integer vector of publication years, each counted on its own
 #'   (for example `2015:2020`), so `c(2015, 2020)` counts those two years alone,
 #'   as [scopus_trend()] does. It must be supplied, and an empty vector is
@@ -38,9 +39,9 @@
 #' @section API access:
 #' This performs one count request per year for the reference topic and one per
 #' term per year, `(length(comparison_terms) + 1) * length(years)` requests in
-#' all. It therefore requires a valid API key and internet access. The
-#' *API access* section of [scopus_count()] gives the details. A modest number
-#' of terms and years keeps the call within quota.
+#' all when no term is repeated. It therefore requires a valid API key and
+#' internet access. The *API access* section of [scopus_count()] gives the
+#' details. A modest number of terms and years keeps the call within quota.
 #' @seealso [plot_scopus_comparison()] to visualise the result.
 #' @examplesIf scopusflow::scopus_has_key()
 #' cmp <- scopus_compare_topics(
@@ -96,7 +97,9 @@ scopus_compare_topics <- function(reference_query,
     )
   }
   # Sent and labelled without the white space around it, as in the Python twin.
-  comparison_terms <- scopus_trim(comparison_terms)
+  # A repeated term would cost its requests again, and the plot, which adds up
+  # the rows under one label, would double the topic's count.
+  comparison_terms <- unique(scopus_trim(comparison_terms))
   # Every term is checked before the first request, so a bad one cannot fail
   # the comparison after the reference counts have been paid for.
   for (term in comparison_terms) {
