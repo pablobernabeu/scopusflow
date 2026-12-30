@@ -155,7 +155,7 @@ Get started vignette shows the
 [`tryCatch()`](https://rdrr.io/r/base/conditions.html) pattern for
 responding to these conditions in code.
 
-## How it compares
+## Comparison with other packages
 
 Several R packages serve related purposes, and scopusflow is meant to
 work alongside them.

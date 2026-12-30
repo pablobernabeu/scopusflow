@@ -41,7 +41,7 @@ nrow(later)
 
     [1] 137
 
-## What changed
+## Changes between the retrievals
 
 [`scopus_diff_dois()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_diff_dois.md)
 reports which DOIs were added, removed or unchanged between the two

@@ -16,7 +16,7 @@ shows the answer. The comparison contacts the API, so it is shown but
 not run. The plotting is reproduced offline from an object of the same
 shape.
 
-## What the comparison measures
+## Measure of the comparison
 
 For each year and each comparison term, the function counts the records
 matching both the reference topic and that term, and expresses the count
@@ -129,7 +129,7 @@ estimated. The band is illustrative, as the
 [`plot_scopus_comparison()`](https://pablobernabeu.github.io/scopusflow/reference/plot_scopus_comparison.md)
 help page sets out.
 
-## When lines converge at the right end
+## Lines that converge at the right end
 
 Direct labels are legible only if they do not overlap, and topics
 sometimes end the period at nearly the same share.

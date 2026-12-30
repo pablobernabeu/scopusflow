@@ -38,7 +38,7 @@ devtools::test()       # run the test suite
 devtools::check()      # a full R CMD check
 ```
 
-## How the code is organised
+## Organisation of the code
 
 The exported functions are grouped into thematically named files under
 `R/`, such as `records.R`, `dois.R`, `plan.R`, `fetch.R`, `compare.R`

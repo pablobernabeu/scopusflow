@@ -15,6 +15,12 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><script src="../extra.js"></script><meta property="og:title" content="Analysing and visualising a literature">
+<meta name="description" content="Summaries, frequent sources and authors, growth over time and overlaps between fields in a set of records.
+">
+<meta property="og:description" content="Summaries, frequent sources and authors, growth over time and overlaps between fields in a set of records.
+">
+<meta property="og:image" content="https://pablobernabeu.github.io/scopusflow/reference/figures/logo.png">
+<meta property="og:image:alt" content="scopusflow: a reproducible workflow layer for Scopus searches">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Spectral:ital,wght@0,500;0,600;1,400&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
@@ -99,7 +105,7 @@ graphene supercapacitors that the package bundles because Scopus records
 may not be redistributed. It carries the schema a retrieval returns, and
 <code><a href="../articles/scopusflow.html">vignette("scopusflow")</a></code> describes where it comes from.</p>
 <div class="section level2">
-<h2 id="what-is-in-a-record-set">What is in a record set<a class="anchor" aria-label="anchor" href="#what-is-in-a-record-set"></a>
+<h2 id="contents-of-a-record-set">Contents of a record set<a class="anchor" aria-label="anchor" href="#contents-of-a-record-set"></a>
 </h2>
 <p><code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> is the quickest way to see what a retrieval
 holds, and it is worth running before any closer analysis.</p>
@@ -259,7 +265,7 @@ plots of <code><a href="../reference/plot_scopus_top.html">plot_scopus_top()</a>
 <p><img src="analysing-a-literature_files/figure-html/unnamed-chunk-7-1.png" class="r-plt" alt="A bar chart of publications per year from 2015 to 2024, fluctuating around fifteen a year" width="672"></p>
 </div>
 <div class="section level2">
-<h2 id="how-a-literature-grows">How a literature grows<a class="anchor" aria-label="anchor" href="#how-a-literature-grows"></a>
+<h2 id="growth-of-a-literature">Growth of a literature<a class="anchor" aria-label="anchor" href="#growth-of-a-literature"></a>
 </h2>
 <p><code><a href="../reference/scopus_trend.html">scopus_trend()</a></code> measures the size of a literature over
 time by counting the records that match a query in each year. It issues
@@ -361,7 +367,7 @@ field is better known for, on a scale that runs into the offset ceiling
 discussed below.</p>
 </div>
 <div class="section level2">
-<h2 id="where-a-niche-sits">Where a niche sits<a class="anchor" aria-label="anchor" href="#where-a-niche-sits"></a>
+<h2 id="size-of-a-niche">Size of a niche<a class="anchor" aria-label="anchor" href="#size-of-a-niche"></a>
 </h2>
 <p>A study that crosses two or more fields is best introduced by sizing
 those fields and their overlap. Each parent literature may hold

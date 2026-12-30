@@ -263,7 +263,7 @@ scopus_query("Max Planck", .field = "AFFILORG")
 
     [1] "AFFILORG(Max Planck)"
 
-## When a term is empty
+## Empty terms
 
 [`scopus_query()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_query.md)
 checks its terms as it builds the query. An empty or whitespace-only

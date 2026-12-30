@@ -81,7 +81,7 @@ plan
 
 Each cell carries the query, the year, the view and the page size.
 
-## Why page size is a quota decision
+## Page size and quota
 
 Scopus charges quota by the request. A page may hold up to 200 records
 under the `STANDARD` view, or 25 under `COMPLETE`, so retrieving a

@@ -160,7 +160,7 @@
 <p>Throttling (HTTP 429), the server errors 500, 502, 503 and 504, timeouts and reset connections are retried with back-off that honours <code>Retry-After</code>. A spent weekly quota, which Elsevier also answers with HTTP 429, is not retried. A failure is signalled as a typed condition, and every <code>scopus_error_*</code> condition inherits from <code>scopus_error</code>. The Get started vignette shows the <code><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch()</a></code> pattern for responding to these conditions in code.</p>
 </div>
 <div class="section level2">
-<h2 id="how-it-compares">How it compares<a class="anchor" aria-label="anchor" href="#how-it-compares"></a>
+<h2 id="comparison-with-other-packages">Comparison with other packages<a class="anchor" aria-label="anchor" href="#comparison-with-other-packages"></a>
 </h2>
 <p>Several R packages serve related purposes, and scopusflow is meant to work alongside them.</p>
 <table class="table">

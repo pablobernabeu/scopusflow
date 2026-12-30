@@ -14,7 +14,7 @@ carries the schema a retrieval returns, and
 [`vignette("scopusflow")`](https://pablobernabeu.github.io/scopusflow/articles/scopusflow.md)
 describes where it comes from.
 
-## What is in a record set
+## Contents of a record set
 
 [`summary()`](https://rdrr.io/r/base/summary.html) is the quickest way
 to see what a retrieval holds, and it is worth running before any closer
@@ -144,7 +144,7 @@ ggplot2::autoplot(records)
 around fifteen a
 year](analysing-a-literature_files/figure-html/unnamed-chunk-7-1.png)
 
-## How a literature grows
+## Growth of a literature
 
 [`scopus_trend()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_trend.md)
 measures the size of a literature over time by counting the records that
@@ -219,7 +219,7 @@ broader query, ‘graphene’ on its own, would show the steep growth the
 field is better known for, on a scale that runs into the offset ceiling
 discussed below.
 
-## Where a niche sits
+## Size of a niche
 
 A study that crosses two or more fields is best introduced by sizing
 those fields and their overlap. Each parent literature may hold
