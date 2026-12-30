@@ -1,5 +1,8 @@
 ---
 title: "Tracking how a literature changes between retrievals"
+description: >
+  Comparison of two retrievals of the same search, with the records added and
+  removed, and a merge without duplicates.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Tracking how a literature changes between retrievals}
@@ -60,7 +63,7 @@ later <- example_records[-1, ]
 nrow(later)
 ```
 
-## What changed
+## Changes between the retrievals
 
 `scopus_diff_dois()` reports which DOIs were added, removed or unchanged between
 the two retrievals, and prints the counts in each category.

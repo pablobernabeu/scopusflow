@@ -1,5 +1,8 @@
 ---
 title: "Building and exporting a reference set"
+description: >
+  Export of a retrieval to a reference manager or a science-mapping tool,
+  after checks of duplicates, errata and retractions.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Building and exporting a reference set}

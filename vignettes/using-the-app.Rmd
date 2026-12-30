@@ -1,5 +1,8 @@
 ---
 title: "Using the code-free app"
+description: >
+  A tour of the local Shiny app, which runs the workflow in a browser tab and
+  writes each choice into an R script.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Using the code-free app}

@@ -1,5 +1,8 @@
 ---
 title: "Comparing topics over time"
+description: >
+  The share of a literature that concerns each of several topics, year by
+  year, as a plot and a table.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Comparing topics over time}
@@ -62,7 +65,7 @@ question, and `plot_scopus_comparison()` shows the answer. The comparison
 contacts the API, so it is shown but not run. The plotting is reproduced offline
 from an object of the same shape.
 
-## What the comparison measures
+## Measure of the comparison
 
 For each year and each comparison term, the function counts the records matching
 both the reference topic and that term, and expresses the count as a percentage
@@ -154,7 +157,7 @@ and narrows as the literature grows. Scopus returns exact counts, so nothing
 here is a sample from which an interval could be estimated. The band is
 illustrative, as the `plot_scopus_comparison()` help page sets out.
 
-## When lines converge at the right end
+## Lines that converge at the right end
 
 Direct labels are legible only if they do not overlap, and topics sometimes end
 the period at nearly the same share. `plot_scopus_comparison()` spreads

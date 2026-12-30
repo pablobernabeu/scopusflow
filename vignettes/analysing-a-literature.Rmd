@@ -1,5 +1,8 @@
 ---
 title: "Analysing and visualising a literature"
+description: >
+  Summaries, frequent sources and authors, growth over time and overlaps
+  between fields in a set of records.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Analysing and visualising a literature}
@@ -63,7 +66,7 @@ journal articles on graphene supercapacitors that the package bundles because
 Scopus records may not be redistributed. It carries the schema a retrieval
 returns, and `vignette("scopusflow")` describes where it comes from.
 
-## What is in a record set
+## Contents of a record set
 
 `summary()` is the quickest way to see what a retrieval holds, and it is worth
 running before any closer analysis.
@@ -131,7 +134,7 @@ year's publications after the year has begun. On `scopus_top` and
 ggplot2::autoplot(records)
 ```
 
-## How a literature grows
+## Growth of a literature
 
 `scopus_trend()` measures the size of a literature over time by counting the
 records that match a query in each year. It issues one count request per year,
@@ -179,7 +182,7 @@ match about a hundred times as many records. A broader query, 'graphene' on its
 own, would show the steep growth the field is better known for, on a scale that
 runs into the offset ceiling discussed below.
 
-## Where a niche sits
+## Size of a niche
 
 A study that crosses two or more fields is best introduced by sizing those
 fields and their overlap. Each parent literature may hold thousands of records,

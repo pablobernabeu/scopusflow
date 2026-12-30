@@ -1,5 +1,8 @@
 ---
 title: "Author keywords and references"
+description: >
+  Author keywords, index keywords and reference lists from the 'Scopus' APIs,
+  with the cost of each and the entitlement it needs.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Author keywords and references}

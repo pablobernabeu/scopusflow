@@ -1,5 +1,8 @@
 ---
 title: "Get started"
+description: >
+  A 'Scopus' search from the plan to the exported records, with its size,
+  trends, changes between retrievals and a methods paragraph.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Get started}

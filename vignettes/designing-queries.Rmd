@@ -1,5 +1,8 @@
 ---
 title: "Designing precise queries across disciplines"
+description: >
+  Field tags, phrases and boolean operators in 'Scopus' queries, with checks
+  of a query before any request and of its recall.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Designing precise queries across disciplines}
@@ -173,7 +176,7 @@ the output of an institution.
 scopus_query("Max Planck", .field = "AFFILORG")
 ```
 
-## When a term is empty
+## Empty terms
 
 `scopus_query()` checks its terms as it builds the query. An empty or
 whitespace-only term raises `scopus_error_bad_input` before a malformed query

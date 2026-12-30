@@ -182,7 +182,7 @@ failure is signalled as a typed condition, and every `scopus_error_*` condition
 inherits from `scopus_error`. The Get started vignette shows the `tryCatch()`
 pattern for responding to these conditions in code.
 
-## How it compares
+## Comparison with other packages
 
 Several R packages serve related purposes, and scopusflow is meant to work
 alongside them.
