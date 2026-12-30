@@ -239,3 +239,35 @@ test_that("only an empty field and NA read as missing, as in the Python twin", {
   expect_identical(fx$include, c("yes", "no", NA, NA))
   expect_identical(fx[["note 1"]], c("007", "1.0", "N/A", "NaN, twice"))
 })
+
+test_that("a CSV that is not UTF-8 is refused before anything is read from it", {
+  # Such a file read without a message and left invalid text in the titles, on
+  # which an export then stopped with an untyped error, or it stopped the
+  # reader itself with one.
+  path <- withr::local_tempfile(fileext = ".csv")
+  save_as <- function(text, encoding, mark = raw()) {
+    writeBin(c(mark, iconv(text, "UTF-8", encoding, toRaw = TRUE)[[1L]]), path)
+  }
+  refused <- function() {
+    expect_error(read_scopus_records(path), class = "scopus_error_bad_input", fixed = TRUE,
+                 regexp = "The file must be encoded as UTF-8.")
+  }
+  # An accented letter in a title, in a column's name and at the start of a
+  # note, and the quotation marks of a Windows encoding.
+  save_as("doi,title\n10.1/a,Müller title\n", "latin1")
+  refused()
+  save_as("doi,title,Präferenz\n10.1/a,A,1\n", "latin1")
+  refused()
+  save_as("doi,title,note\n10.1/a,A,été\n", "latin1")
+  refused()
+  save_as("doi,title,note\n10.1/a,A,‘maybe’\n", "CP1252")
+  refused()
+  save_as("doi,title\n10.1/a,A\n", "UTF-16LE", mark = as.raw(c(0xff, 0xfe)))
+  refused()
+  withr::with_locale(c(LC_CTYPE = "C"), refused())
+  # The same text saved as UTF-8 reads.
+  save_as("doi,title,note\n10.1/a,Müller title,été\n", "UTF-8")
+  back <- read_scopus_records(path)
+  expect_identical(back$title, "Müller title")
+  expect_identical(back$note, "été")
+})

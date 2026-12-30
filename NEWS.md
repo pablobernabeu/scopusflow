@@ -36,6 +36,10 @@
   columns, such as one separated by semicolons, and names the columns it found.
   It returned records with every field missing. A file with some of the columns
   and no rows now reads.
+* `read_scopus_records()` refuses a `.csv` file that is not encoded as UTF-8, as
+  spreadsheet software can save one, and says how to save it. It returned
+  invalid text, on which `as_bibtex()` and `as_ris()` stopped, or stopped with
+  an untyped error itself.
 * `read_scopus_records()` keeps a column you added to a record set, which it
   dropped from a `.csv` file without a message.
 * `as_bibtex()` writes a DOI as it stands, where it escaped underscores and

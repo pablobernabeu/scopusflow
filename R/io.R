@@ -13,13 +13,16 @@
 #' set is a baseline to be compared against later.
 #'
 #' A `.csv` file is written and read as UTF-8 in every locale. One written by
-#' another tool reads back as well, provided that it is separated by commas and
-#' spells at least one column as [scopus_records()] does. A file with none of
-#' those columns raises a `scopus_error_bad_input` error that names the columns
-#' it has. A record column that the file lacks is filled with `NA`. A blank
-#' field reads as missing, since pandas and spreadsheet software write a missing
-#' value that way, and so does the text `NA`, which R writes for one. A field
-#' that holds the word `NA` itself therefore reads as missing too.
+#' another tool reads back as well, provided that it is encoded as UTF-8, is
+#' separated by commas and spells at least one column as [scopus_records()]
+#' does. A file in another encoding, as spreadsheet software can save one,
+#' raises a `scopus_error_bad_input` error that asks for it to be saved as
+#' UTF-8. A file with none of those columns raises an error of the same class
+#' that names the columns it has. A record column that the file lacks is filled
+#' with `NA`. A blank field reads as missing, since pandas and spreadsheet
+#' software write a missing value that way, and so does the text `NA`, which R
+#' writes for one. A field that holds the word `NA` itself therefore reads as
+#' missing too.
 #'
 #' Any other column, such as a screening decision that you added, is kept after
 #' the record columns. The `.rds` form keeps its type. From a `.csv` file, it
@@ -120,15 +123,32 @@ read_scopus_records <- function(path) {
   # missing. Read as "", a blank identifier was an identifier to the rule of
   # scopusflow 0.4.0, which merged every such record into one. The file is
   # UTF-8 whatever the session's locale. Column names are read as they stand,
-  # so that one the user added comes back under its own name. The header is
-  # checked first, because the rows of a file separated by another character
-  # need not parse at all.
+  # so that one the user added comes back under its own name. The encoding is
+  # checked first, since invalid text stops the functions that read the names,
+  # and then the header, because the rows of a file separated by another
+  # character need not parse at all.
+  scopus_check_utf8(path)
   scopus_check_record_columns(scopus_csv_header(path))
   raw <- utils::read.csv(path, stringsAsFactors = FALSE, colClasses = "character",
                          na.strings = c("NA", ""), encoding = "UTF-8",
                          check.names = FALSE)
   names(raw) <- scopus_strip_bom(names(raw))
   scopus_coerce_records(raw)
+}
+
+# Refuse a file that is not UTF-8, such as one that spreadsheet software saved
+# in a Windows encoding. R reads it without a message, and the invalid text in a
+# title or a name then stops an export with an untyped error. The Python twin
+# writes the same message.
+scopus_check_utf8 <- function(path, call = rlang::caller_env()) {
+  if (all(validUTF8(readLines(path, warn = FALSE)))) {
+    return(invisible(path))
+  }
+  scopus_abort_bad_input(
+    paste("The file must be encoded as UTF-8. Save it again in that encoding,",
+          "which spreadsheet software may list as 'CSV UTF-8'."),
+    call = call
+  )
 }
 
 # The column names of a CSV file, from its first line that is not blank and
@@ -183,8 +203,9 @@ scopus_found_columns <- function(found) {
 # every view and set of fields, and no column is silently dropped on read. The
 # file is read as text throughout, so an ISSN or a PubMed identifier keeps any
 # leading zeros. Only the other columns are then converted, as the Python twin's
-# are. A column of T or F alone stays text, since they can be codes. A column without a name, such as the row numbers
-# write.csv() adds by default, is named "X", as read.csv() itself names it.
+# are. A column of T or F alone stays text, since they can be codes. A column
+# without a name, such as the row numbers write.csv() adds by default, is named
+# "X", as read.csv() itself names it.
 scopus_coerce_records <- function(raw) {
   cols <- scopus_records_columns()
   if ("authkeywords" %in% names(raw)) cols <- union(cols, "authkeywords")
