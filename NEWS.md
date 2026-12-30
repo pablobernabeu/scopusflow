@@ -44,6 +44,9 @@
   dropped from a `.csv` file without a message. A column with a whole number of
   9007199254740992 (2^53) or more, such as a long identifier, stays text, so
   that no digit is lost.
+* `write_scopus_records()` writes a whole number of 16 digits in full in a
+  `.csv` file, where it could write 1000000000000001 as `1e+15` and so make two
+  identifiers equal.
 * `as_bibtex()` writes a DOI as it stands, where it escaped underscores and
   biblatex printed a wrong DOI. Export the records again if a `.bib` file made
   by an earlier release has such a DOI.

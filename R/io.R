@@ -27,7 +27,8 @@
 #' Any other column, such as a screening decision that you added, is kept after
 #' the record columns. The `.rds` form keeps its type. From a `.csv` file, it
 #' takes the type its values suggest, as [utils::type.convert()] finds it, so a
-#' code such as `007` becomes the number 7. A column with a whole number of
+#' code such as `007` becomes the number 7, and `0x1A` the number 26, which the
+#' Python package keeps as text. A column with a whole number of
 #' 9007199254740992 (2^53) or more, such as a long identifier, stays text,
 #' because a number in R would lose its last digits. The Python package reads
 #' such a column as whole numbers when no value is missing and all of them fit
@@ -88,8 +89,28 @@ scopus_write_lines <- function(text, path) {
 scopus_write_csv <- function(x, path) {
   con <- file(path, open = "wb")
   on.exit(close(con))
-  utils::write.csv(scopus_utf8_bytes(x), file = con, row.names = FALSE)
+  utils::write.csv(scopus_whole_digits(scopus_utf8_bytes(x)), file = con, row.names = FALSE)
   invisible(path)
+}
+
+# write.csv() gives a number 15 significant digits, so a whole number of 16
+# digits whose last ones are nearly all zeros, such as 1000000000000001, comes
+# out as 1e+15, and two identifiers become one. A column with a number of that
+# length goes out as text, with every digit of the long numbers and the others
+# as write.csv() writes them. From 2^53 on, a double may have lost digits already.
+scopus_whole_digits <- function(x) {
+  for (nm in names(x)) {
+    col <- x[[nm]]
+    if (!is.double(col) || is.object(col)) next
+    long <- !is.na(col) & abs(col) >= 1e15 & abs(col) < 2^53 & col == trunc(col)
+    if (any(long)) {
+      text <- as.character(col)
+      text[long] <- sprintf("%.0f", col[long])
+      text[is.na(col)] <- NA
+      x[[nm]] <- text
+    }
+  }
+  x
 }
 
 scopus_utf8_bytes <- function(x) {
@@ -240,10 +261,12 @@ scopus_coerce_records <- function(raw) {
 # does not hold every whole number from there on, so two long identifiers read
 # as numbers could become one. type.convert(numerals = "no.loss") is no way
 # round it, because it also leaves as text a decimal of 16 or 17 significant
-# digits, as Python writes a relevance score.
+# digits, as Python writes a relevance score. A hexadecimal number counts too,
+# since type.convert() reads one. A number after a wide space gives NA here, and
+# type.convert() leaves it as text.
 scopus_long_number <- function(x) {
-  whole <- x[grepl("^[[:space:]]*[+-]?[0-9]+[[:space:]]*$", x)]
-  any(abs(as.numeric(whole)) >= 2^53)
+  whole <- x[grepl("^[[:space:]]*[+-]?([0-9]+|0[xX][0-9a-fA-F]+)[[:space:]]*$", x)]
+  any(abs(suppressWarnings(as.numeric(whole))) >= 2^53, na.rm = TRUE)
 }
 
 scopus_check_path <- function(path, call = rlang::caller_env()) {

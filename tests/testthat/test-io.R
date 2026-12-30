@@ -251,10 +251,13 @@ test_that("a long whole number in an added column keeps every digit", {
                    c("9007199254740993", "9007199254740994", "9007199254740995"))
   # One long whole number is enough, whatever stands beside it.
   expect_identical(fx$mixed, c("123456789012345671", "1.5", "2"))
+  # R reads a hexadecimal number too.
+  expect_identical(fx$hex_key, c("0x1FFFFFFFFFFFFFF1", NA, "0x1FFFFFFFFFFFFFF2"))
   # A decimal of 17 digits, as Python writes one, and a whole number below the
   # limit stay numbers.
   expect_equal(fx$score, c(0.12345678901234568, 0.30000000000000004, NA))
   expect_identical(fx$sample, c(85000000001, NA, 85000000003))
+  expect_identical(fx$short_key, c(1000000000000001, NA, 1000000000000002))
   # A second trip changes nothing.
   path <- withr::local_tempfile(fileext = ".csv")
   write_scopus_records(fx, path)
@@ -268,8 +271,36 @@ test_that("only a whole number of 2^53 or more counts as a long one", {
   expect_true(scopus_long_number("9007199254740993"))
   expect_true(scopus_long_number(c("1", " -9007199254740993 ")))
   expect_false(scopus_long_number(c("1e300", "9007199254740993.5", "id 9007199254740993")))
+  expect_true(scopus_long_number("0x20000000000000"))
+  expect_false(scopus_long_number(c("0x1FFFFFFFFFFFFF", "0x1A")))
   expect_false(scopus_long_number(c(NA, NA)))
   expect_false(scopus_long_number(character()))
+})
+
+test_that("a number after a wide space reads as text", {
+  # as.numeric() gives NA for such a value, and type.convert() leaves it as text.
+  path <- withr::local_tempfile(fileext = ".csv")
+  for (space in c("\u{2003}", "\u{3000}", "\u{a0}")) {
+    writeLines(enc2utf8(c("doi,key", paste0("10.1/a,", space, "5"), "10.1/b,6")), path,
+               useBytes = TRUE)
+    expect_no_warning(back <- read_scopus_records(path))
+    expect_identical(back$key, c(paste0(space, "5"), "6"))
+  }
+})
+
+test_that("a whole number of 16 digits is written in full", {
+  # write.csv() gives 15 significant digits, and so 1e+15 for the first two.
+  recs <- example_records[1:4, ]
+  recs$key <- c(1000000000000001, 1000000000000002, 100000.5, NA)
+  recs$score <- c(1e5, 1e+20, 1/3, NaN)
+  path <- withr::local_tempfile(fileext = ".csv")
+  write_scopus_records(recs, path)
+  expect_identical(read_scopus_records(path)$key, recs$key)
+  # A column without such a number is as write.csv() writes it.
+  plain <- withr::local_tempfile(fileext = ".csv")
+  utils::write.csv(as.data.frame(recs["score"]), plain, row.names = FALSE)
+  raw <- utils::read.csv(path, colClasses = "character")
+  expect_identical(raw$score, utils::read.csv(plain, colClasses = "character")$score)
 })
 
 test_that("a CSV that is not UTF-8 is refused before anything is read from it", {
