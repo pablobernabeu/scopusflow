@@ -72,7 +72,11 @@
 <li>
 <code><a href="../reference/write_scopus_records.html">read_scopus_records()</a></code> refuses a <code>.csv</code> file with none of the record columns, such as one separated by semicolons, and names the columns it found. It returned records with every field missing. A file with some of the columns and no rows now reads.</li>
 <li>
-<code><a href="../reference/write_scopus_records.html">read_scopus_records()</a></code> keeps a column you added to a record set, which it dropped from a <code>.csv</code> file without a message.</li>
+<code><a href="../reference/write_scopus_records.html">read_scopus_records()</a></code> refuses a <code>.csv</code> file that is not encoded as UTF-8, as spreadsheet software can save one, and says how to save it. It returned invalid text, on which <code><a href="../reference/as_bibtex.html">as_bibtex()</a></code> and <code><a href="../reference/as_bibtex.html">as_ris()</a></code> stopped, or stopped with an untyped error itself.</li>
+<li>
+<code><a href="../reference/write_scopus_records.html">read_scopus_records()</a></code> keeps a column you added to a record set, which it dropped from a <code>.csv</code> file without a message. A column with a whole number of 9007199254740992 (2^53) or more, such as a long identifier, stays text, so that no digit is lost.</li>
+<li>
+<code><a href="../reference/write_scopus_records.html">write_scopus_records()</a></code> writes a whole number of 16 digits in full in a <code>.csv</code> file, where it could write 1000000000000001 as <code>1e+15</code> and so make two identifiers equal.</li>
 <li>
 <code><a href="../reference/as_bibtex.html">as_bibtex()</a></code> writes a DOI as it stands, where it escaped underscores and biblatex printed a wrong DOI. Export the records again if a <code>.bib</code> file made by an earlier release has such a DOI.</li>
 <li>
@@ -83,6 +87,8 @@
 <code><a href="../reference/scopus_extract_dois.html">scopus_extract_dois()</a></code>, both diffs, <code><a href="../reference/scopus_combine.html">scopus_combine()</a></code> and the corpus writer clean a DOI such as <code>doi: https://doi.org/10.1/a</code>, and a no-break space around a DOI or an identifier, where each counted as another record.</li>
 <li>
 <code><a href="../reference/scopus_extract_dois.html">scopus_extract_dois()</a></code> and <code><a href="../reference/scopus_diff_dois.html">scopus_diff_dois()</a></code> name the columns of a data frame without a <code>doi</code> column, where the error did not say what was missing.</li>
+<li>
+<code><a href="../reference/scopus_top.html">scopus_top()</a></code> refuses a record set from which the column it tallies, <code>publication</code> or <code>authors</code>, has been dropped, and names the columns it has, where it returned no rows or stopped with an untyped error.</li>
 <li>
 <code><a href="../reference/as_bibliometrix.html">as_bibliometrix()</a></code> accepts a set without records, where it stopped with an error.</li>
 <li>
@@ -112,7 +118,11 @@
 <li>
 <code><a href="../reference/plot_scopus_trend.html">plot_scopus_trend()</a></code> leaves a gap in its area for a year without a count and names the year in the caption, where it shaded a value between the neighbouring years. It marks whole counts only, as does <code>autoplot()</code> of a record set.</li>
 <li>
-<code><a href="../reference/scopus_compare_topics.html">scopus_compare_topics()</a></code> and <code><a href="../reference/scopus_intersections.html">scopus_intersections()</a></code> trim a no-break space from their terms, where ‘carbon’ followed by one became a topic of its own. <code><a href="../reference/scopus_abstract.html">scopus_abstract()</a></code> and the field tags are trimmed in the same way.</li>
+<code><a href="../reference/scopus_compare_topics.html">scopus_compare_topics()</a></code> trims all white space around the reference and the terms, where it sent and labelled them as given. The <code>query</code> and <code>abridged_query</code> columns therefore change for a reference or a term with a space, a tab, a line break or a no-break space at either end.</li>
+<li>
+<code><a href="../reference/scopus_compare_topics.html">scopus_compare_topics()</a></code> counts a repeated term once, where each repeat cost its requests again and multiplied the count that <code><a href="../reference/plot_scopus_comparison.html">plot_scopus_comparison()</a></code> gives the topic.</li>
+<li>
+<code><a href="../reference/scopus_intersections.html">scopus_intersections()</a></code> trims a no-break space from its concepts, where it sent one as part of the query. <code><a href="../reference/scopus_abstract.html">scopus_abstract()</a></code> and the field tags are trimmed in the same way.</li>
 <li>
 <code><a href="../reference/scopus_compare_topics.html">scopus_compare_topics()</a></code> breaks ties in byte order, where the order of the rows and the colours of the figure followed the locale.</li>
 <li>A query or a title in which a zero-width character stands as a word of its own no longer stops <code><a href="../reference/run_app.html">run_app()</a></code>, <code>verbose = TRUE</code> or a print method with an internal error at a console with colour.</li>

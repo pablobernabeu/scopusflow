@@ -97,7 +97,8 @@ reference (for example <code>c("effect size", "Bayesian")</code>). Each is joine
 the reference as <code>(reference) AND (term)</code>, after <code>field</code> has wrapped each
 side. A reference containing OR or AND NOT therefore keeps its meaning, and
 every comparison set is a subset of the reference. The reference and the
-terms are trimmed of white space first, as <code><a href="scopus_query.html">scopus_query()</a></code> trims its terms.</p></dd>
+terms are trimmed of white space first, as <code><a href="scopus_query.html">scopus_query()</a></code> trims its terms,
+and a term that then repeats another is dropped.</p></dd>
 
 
 <dt id="arg-years">years<a class="anchor" aria-label="anchor" href="#arg-years"></a></dt>
@@ -145,9 +146,9 @@ byte order.</p>
 
 <p>This performs one count request per year for the reference topic and one per
 term per year, <code>(length(comparison_terms) + 1) * length(years)</code> requests in
-all. It therefore requires a valid API key and internet access. The
-<em>API access</em> section of <code><a href="scopus_count.html">scopus_count()</a></code> gives the details. A modest number
-of terms and years keeps the call within quota.</p>
+all when no term is repeated. It therefore requires a valid API key and
+internet access. The <em>API access</em> section of <code><a href="scopus_count.html">scopus_count()</a></code> gives the
+details. A modest number of terms and years keeps the call within quota.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

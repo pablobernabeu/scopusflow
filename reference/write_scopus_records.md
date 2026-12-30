@@ -49,21 +49,28 @@ tibble.
 ## Details
 
 A `.csv` file is written and read as UTF-8 in every locale. One written
-by another tool reads back as well, provided that it is separated by
-commas and spells at least one column as
+by another tool reads back as well, provided that it is encoded as
+UTF-8, is separated by commas and spells at least one column as
 [`scopus_records()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_records.md)
-does. A file with none of those columns raises a
-`scopus_error_bad_input` error that names the columns it has. A record
-column that the file lacks is filled with `NA`. A blank field reads as
-missing, since pandas and spreadsheet software write a missing value
-that way, and so does the text `NA`, which R writes for one. A field
-that holds the word `NA` itself therefore reads as missing too.
+does. A file in another encoding, as spreadsheet software can save one,
+raises a `scopus_error_bad_input` error that asks for it to be saved as
+UTF-8. A file with none of those columns raises an error of the same
+class that names the columns it has. A record column that the file lacks
+is filled with `NA`. A blank field reads as missing, since pandas and
+spreadsheet software write a missing value that way, and so does the
+text `NA`, which R writes for one. A field that holds the word `NA`
+itself therefore reads as missing too.
 
 Any other column, such as a screening decision that you added, is kept
 after the record columns. The `.rds` form keeps its type. From a `.csv`
 file, it takes the type its values suggest, as
 [`utils::type.convert()`](https://rdrr.io/r/utils/type.convert.html)
-finds it, so a code such as `007` becomes the number 7.
+finds it, so a code such as `007` becomes the number 7, and `0x1A` the
+number 26, which the Python package keeps as text. A column with a whole
+number of 9007199254740992 (2^53) or more, such as a long identifier,
+stays text, because a number in R would lose its last digits. The Python
+package reads such a column as whole numbers when no value is missing
+and all of them fit in 64 bits, and otherwise keeps it as text too.
 
 ## Examples
 

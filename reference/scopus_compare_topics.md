@@ -37,7 +37,7 @@ scopus_compare_topics(
   meaning, and every comparison set is a subset of the reference. The
   reference and the terms are trimmed of white space first, as
   [`scopus_query()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_query.md)
-  trims its terms.
+  trims its terms, and a term that then repeats another is dropped.
 
 - years:
 
@@ -85,8 +85,8 @@ with ties broken by `abridged_query` in byte order.
 
 This performs one count request per year for the reference topic and one
 per term per year, `(length(comparison_terms) + 1) * length(years)`
-requests in all. It therefore requires a valid API key and internet
-access. The *API access* section of
+requests in all when no term is repeated. It therefore requires a valid
+API key and internet access. The *API access* section of
 [`scopus_count()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_count.md)
 gives the details. A modest number of terms and years keeps the call
 within quota.

@@ -115,17 +115,25 @@ returns a <a href="scopus_records.html">scopus_records</a> tibble.</p>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>A <code>.csv</code> file is written and read as UTF-8 in every locale. One written by
-another tool reads back as well, provided that it is separated by commas and
-spells at least one column as <code><a href="scopus_records.html">scopus_records()</a></code> does. A file with none of
-those columns raises a <code>scopus_error_bad_input</code> error that names the columns
-it has. A record column that the file lacks is filled with <code>NA</code>. A blank
-field reads as missing, since pandas and spreadsheet software write a missing
-value that way, and so does the text <code>NA</code>, which R writes for one. A field
-that holds the word <code>NA</code> itself therefore reads as missing too.</p>
+another tool reads back as well, provided that it is encoded as UTF-8, is
+separated by commas and spells at least one column as <code><a href="scopus_records.html">scopus_records()</a></code>
+does. A file in another encoding, as spreadsheet software can save one,
+raises a <code>scopus_error_bad_input</code> error that asks for it to be saved as
+UTF-8. A file with none of those columns raises an error of the same class
+that names the columns it has. A record column that the file lacks is filled
+with <code>NA</code>. A blank field reads as missing, since pandas and spreadsheet
+software write a missing value that way, and so does the text <code>NA</code>, which R
+writes for one. A field that holds the word <code>NA</code> itself therefore reads as
+missing too.</p>
 <p>Any other column, such as a screening decision that you added, is kept after
 the record columns. The <code>.rds</code> form keeps its type. From a <code>.csv</code> file, it
 takes the type its values suggest, as <code><a href="https://rdrr.io/r/utils/type.convert.html" class="external-link">utils::type.convert()</a></code> finds it, so a
-code such as <code>007</code> becomes the number 7.</p>
+code such as <code>007</code> becomes the number 7, and <code>0x1A</code> the number 26, which the
+Python package keeps as text. A column with a whole number of
+9007199254740992 (2^53) or more, such as a long identifier, stays text,
+because a number in R would lose its last digits. The Python package reads
+such a column as whole numbers when no value is missing and all of them fit
+in 64 bits, and otherwise keeps it as text too.</p>
     </div>
 
     <div class="section level2">

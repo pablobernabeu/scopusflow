@@ -48,8 +48,22 @@
   records with every field missing. A file with some of the columns and
   no rows now reads.
 - [`read_scopus_records()`](https://pablobernabeu.github.io/scopusflow/reference/write_scopus_records.md)
+  refuses a `.csv` file that is not encoded as UTF-8, as spreadsheet
+  software can save one, and says how to save it. It returned invalid
+  text, on which
+  [`as_bibtex()`](https://pablobernabeu.github.io/scopusflow/reference/as_bibtex.md)
+  and
+  [`as_ris()`](https://pablobernabeu.github.io/scopusflow/reference/as_bibtex.md)
+  stopped, or stopped with an untyped error itself.
+- [`read_scopus_records()`](https://pablobernabeu.github.io/scopusflow/reference/write_scopus_records.md)
   keeps a column you added to a record set, which it dropped from a
-  `.csv` file without a message.
+  `.csv` file without a message. A column with a whole number of
+  9007199254740992 (2^53) or more, such as a long identifier, stays
+  text, so that no digit is lost.
+- [`write_scopus_records()`](https://pablobernabeu.github.io/scopusflow/reference/write_scopus_records.md)
+  writes a whole number of 16 digits in full in a `.csv` file, where it
+  could write 1000000000000001 as `1e+15` and so make two identifiers
+  equal.
 - [`as_bibtex()`](https://pablobernabeu.github.io/scopusflow/reference/as_bibtex.md)
   writes a DOI as it stands, where it escaped underscores and biblatex
   printed a wrong DOI. Export the records again if a `.bib` file made by
@@ -75,6 +89,10 @@
   [`scopus_diff_dois()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_diff_dois.md)
   name the columns of a data frame without a `doi` column, where the
   error did not say what was missing.
+- [`scopus_top()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_top.md)
+  refuses a record set from which the column it tallies, `publication`
+  or `authors`, has been dropped, and names the columns it has, where it
+  returned no rows or stopped with an untyped error.
 - [`as_bibliometrix()`](https://pablobernabeu.github.io/scopusflow/reference/as_bibliometrix.md)
   accepts a set without records, where it stopped with an error.
 - [`scopus_corpus()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_corpus.md)
@@ -154,10 +172,18 @@
   years. It marks whole counts only, as does `autoplot()` of a record
   set.
 - [`scopus_compare_topics()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_compare_topics.md)
-  and
-  [`scopus_intersections()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_intersections.md)
-  trim a no-break space from their terms, where ‘carbon’ followed by one
-  became a topic of its own.
+  trims all white space around the reference and the terms, where it
+  sent and labelled them as given. The `query` and `abridged_query`
+  columns therefore change for a reference or a term with a space, a
+  tab, a line break or a no-break space at either end.
+- [`scopus_compare_topics()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_compare_topics.md)
+  counts a repeated term once, where each repeat cost its requests again
+  and multiplied the count that
+  [`plot_scopus_comparison()`](https://pablobernabeu.github.io/scopusflow/reference/plot_scopus_comparison.md)
+  gives the topic.
+- [`scopus_intersections()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_intersections.md)
+  trims a no-break space from its concepts, where it sent one as part of
+  the query.
   [`scopus_abstract()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_abstract.md)
   and the field tags are trimmed in the same way.
 - [`scopus_compare_topics()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_compare_topics.md)

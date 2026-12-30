@@ -80,7 +80,9 @@ Only a <code>view = "COMPLETE"</code> retrieval holds several names, since <code
 records carry the first author alone (see <code><a href="scopus_records.html">scopus_records()</a></code>). A tally by
 author of a set retrieved under <code>STANDARD</code> therefore counts first
 authorships, and says so with a warning of class
-<code>scopus_warning_first_author_only</code>, once per session.</p></dd>
+<code>scopus_warning_first_author_only</code>, once per session. A set from which the
+column tallied, <code>publication</code> or <code>authors</code>, has been dropped raises a
+<code>scopus_error_bad_input</code> error that names the columns it has.</p></dd>
 
 
 <dt id="arg-n">n<a class="anchor" aria-label="anchor" href="#arg-n"></a></dt>

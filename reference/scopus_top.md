@@ -29,7 +29,9 @@ scopus_top(x, by = c("source", "author"), n = 10L)
   [`scopus_records()`](https://pablobernabeu.github.io/scopusflow/reference/scopus_records.md)).
   A tally by author of a set retrieved under `STANDARD` therefore counts
   first authorships, and says so with a warning of class
-  `scopus_warning_first_author_only`, once per session.
+  `scopus_warning_first_author_only`, once per session. A set from which
+  the column tallied, `publication` or `authors`, has been dropped
+  raises a `scopus_error_bad_input` error that names the columns it has.
 
 - n:
 
