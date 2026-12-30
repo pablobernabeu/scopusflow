@@ -240,6 +240,38 @@ test_that("only an empty field and NA read as missing, as in the Python twin", {
   expect_identical(fx[["note 1"]], c("007", "1.0", "N/A", "NaN, twice"))
 })
 
+test_that("a long whole number in an added column keeps every digit", {
+  # The Python suite asserts the same values on a byte-identical file. A double
+  # holds every whole number below 2^53 alone, so two long identifiers read as
+  # numbers could become one, and the wrong values were then written back.
+  fx <- read_scopus_records(test_path("fixtures", "long-numbers.csv"))
+  expect_identical(fx$screening_key, c("123456789012345671", NA, "123456789012345673"))
+  expect_identical(fx$export_key, c("18446744073709551613", NA, "18446744073709551611"))
+  expect_identical(fx$complete_key,
+                   c("9007199254740993", "9007199254740994", "9007199254740995"))
+  # One long whole number is enough, whatever stands beside it.
+  expect_identical(fx$mixed, c("123456789012345671", "1.5", "2"))
+  # A decimal of 17 digits, as Python writes one, and a whole number below the
+  # limit stay numbers.
+  expect_equal(fx$score, c(0.12345678901234568, 0.30000000000000004, NA))
+  expect_identical(fx$sample, c(85000000001, NA, 85000000003))
+  # A second trip changes nothing.
+  path <- withr::local_tempfile(fileext = ".csv")
+  write_scopus_records(fx, path)
+  back <- read_scopus_records(path)
+  expect_identical(back[setdiff(names(back), "score")], fx[setdiff(names(fx), "score")])
+  expect_equal(back$score, fx$score)
+})
+
+test_that("only a whole number of 2^53 or more counts as a long one", {
+  expect_false(scopus_long_number(c("9007199254740991", "-9007199254740991", NA)))
+  expect_true(scopus_long_number("9007199254740993"))
+  expect_true(scopus_long_number(c("1", " -9007199254740993 ")))
+  expect_false(scopus_long_number(c("1e300", "9007199254740993.5", "id 9007199254740993")))
+  expect_false(scopus_long_number(c(NA, NA)))
+  expect_false(scopus_long_number(character()))
+})
+
 test_that("a CSV that is not UTF-8 is refused before anything is read from it", {
   # Such a file read without a message and left invalid text in the titles, on
   # which an export then stopped with an untyped error, or it stopped the

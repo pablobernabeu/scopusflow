@@ -41,7 +41,9 @@
   invalid text, on which `as_bibtex()` and `as_ris()` stopped, or stopped with
   an untyped error itself.
 * `read_scopus_records()` keeps a column you added to a record set, which it
-  dropped from a `.csv` file without a message.
+  dropped from a `.csv` file without a message. A column with a whole number of
+  9007199254740992 (2^53) or more, such as a long identifier, stays text, so
+  that no digit is lost.
 * `as_bibtex()` writes a DOI as it stands, where it escaped underscores and
   biblatex printed a wrong DOI. Export the records again if a `.bib` file made
   by an earlier release has such a DOI.

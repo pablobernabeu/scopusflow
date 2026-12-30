@@ -49,7 +49,11 @@ missing too.
 Any other column, such as a screening decision that you added, is kept after
 the record columns. The \code{.rds} form keeps its type. From a \code{.csv} file, it
 takes the type its values suggest, as \code{\link[utils:type.convert]{utils::type.convert()}} finds it, so a
-code such as \code{007} becomes the number 7.
+code such as \code{007} becomes the number 7. A column with a whole number of
+9007199254740992 (2^53) or more, such as a long identifier, stays text,
+because a number in R would lose its last digits. The Python package reads
+such a column as whole numbers when no value is missing and all of them fit
+in 64 bits, and otherwise keeps it as text too.
 }
 \examples{
 # A round trip on the bundled corpus of real articles, which stands in for

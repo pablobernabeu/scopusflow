@@ -27,7 +27,11 @@
 #' Any other column, such as a screening decision that you added, is kept after
 #' the record columns. The `.rds` form keeps its type. From a `.csv` file, it
 #' takes the type its values suggest, as [utils::type.convert()] finds it, so a
-#' code such as `007` becomes the number 7.
+#' code such as `007` becomes the number 7. A column with a whole number of
+#' 9007199254740992 (2^53) or more, such as a long identifier, stays text,
+#' because a number in R would lose its last digits. The Python package reads
+#' such a column as whole numbers when no value is missing and all of them fit
+#' in 64 bits, and otherwise keeps it as text too.
 #'
 #' @param x A [scopus_records] tibble to write.
 #' @param path Explicit file path. The functions read from, or write to, exactly
@@ -203,9 +207,9 @@ scopus_found_columns <- function(found) {
 # every view and set of fields, and no column is silently dropped on read. The
 # file is read as text throughout, so an ISSN or a PubMed identifier keeps any
 # leading zeros. Only the other columns are then converted, as the Python twin's
-# are. A column of T or F alone stays text, since they can be codes. A column
-# without a name, such as the row numbers write.csv() adds by default, is named
-# "X", as read.csv() itself names it.
+# are. A column of T or F alone stays text, since they can be codes, and so does
+# one with a long whole number. A column without a name, such as the row numbers
+# write.csv() adds by default, is named "X", as read.csv() itself names it.
 scopus_coerce_records <- function(raw) {
   cols <- scopus_records_columns()
   if ("authkeywords" %in% names(raw)) cols <- union(cols, "authkeywords")
@@ -225,11 +229,21 @@ scopus_coerce_records <- function(raw) {
     raw[[nm]] <- as.character(raw[[nm]])
   }
   for (nm in extra) {
-    if (!all(raw[[nm]] %in% c("T", "F", NA))) {
+    if (!all(raw[[nm]] %in% c("T", "F", NA)) && !scopus_long_number(raw[[nm]])) {
       raw[[nm]] <- utils::type.convert(raw[[nm]], na.strings = "NA", as.is = TRUE)
     }
   }
   tibble::new_tibble(as.list(raw[c(cols, extra)]), nrow = nrow(raw), class = "scopus_records")
+}
+
+# TRUE when a column read as text holds a whole number of 2^53 or more. A double
+# does not hold every whole number from there on, so two long identifiers read
+# as numbers could become one. type.convert(numerals = "no.loss") is no way
+# round it, because it also leaves as text a decimal of 16 or 17 significant
+# digits, as Python writes a relevance score.
+scopus_long_number <- function(x) {
+  whole <- x[grepl("^[[:space:]]*[+-]?[0-9]+[[:space:]]*$", x)]
+  any(abs(as.numeric(whole)) >= 2^53)
 }
 
 scopus_check_path <- function(path, call = rlang::caller_env()) {
