@@ -110,7 +110,9 @@ print.scopus_trend <- function(x, ...) {
 #'   records carry the first author alone (see [scopus_records()]). A tally by
 #'   author of a set retrieved under `STANDARD` therefore counts first
 #'   authorships, and says so with a warning of class
-#'   `scopus_warning_first_author_only`, once per session.
+#'   `scopus_warning_first_author_only`, once per session. A set from which the
+#'   column tallied, `publication` or `authors`, has been dropped raises a
+#'   `scopus_error_bad_input` error that names the columns it has.
 #' @param n The number of rows to return (the top `n`).
 #' @return A tibble of class `scopus_top` with columns `value` and `n`, sorted by
 #'   descending count, with ties broken by `value` in byte order so the result is
@@ -139,6 +141,12 @@ scopus_top <- function(x, by = c("source", "author"), n = 10L) {
       n != floor(n)) {
     scopus_abort_bad_input(
       "`n` must be a single positive whole number."
+    )
+  }
+  column <- if (identical(by, "source")) "publication" else "authors"
+  if (!column %in% names(x)) {
+    scopus_abort_bad_input(
+      sprintf("`x` must have a column named `%s`. %s", column, scopus_found_columns(names(x)))
     )
   }
   if (identical(by, "author")) {

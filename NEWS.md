@@ -53,6 +53,9 @@
   around a DOI or an identifier, where each counted as another record.
 * `scopus_extract_dois()` and `scopus_diff_dois()` name the columns of a data
   frame without a `doi` column, where the error did not say what was missing.
+* `scopus_top()` refuses a record set from which the column it tallies,
+  `publication` or `authors`, has been dropped, and names the columns it has,
+  where it returned no rows or stopped with an untyped error.
 * `as_bibliometrix()` accepts a set without records, where it stopped with an
   error.
 * `scopus_corpus()` drops a record with a blank identifier and warns, where one

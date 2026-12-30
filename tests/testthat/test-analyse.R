@@ -416,3 +416,15 @@ test_that("autoplot() says when records have been taken out of a set", {
   expect_identical(caption(merged[-1L, ]), note)
   expect_identical(caption(scopus_combine(recs[-1L, ], recs, dedupe = TRUE)), note)
 })
+
+test_that("scopus_top names the column that a cut-down set lacks", {
+  cut <- example_records[c("doi", "title", "year")]
+  expect_error(scopus_top(cut), class = "scopus_error_bad_input", fixed = TRUE,
+               regexp = "`x` must have a column named `publication`. Found 'doi', 'title', 'year'.")
+  expect_error(scopus_top(cut, by = "author"), class = "scopus_error_bad_input", fixed = TRUE,
+               regexp = "`x` must have a column named `authors`. Found 'doi', 'title', 'year'.")
+  # A file without the column reads with it filled, so the tally has no rows.
+  path <- withr::local_tempfile(fileext = ".csv")
+  writeLines(c("doi,title,year", "10.1/a,A,2020"), path)
+  expect_identical(nrow(scopus_top(read_scopus_records(path))), 0L)
+})

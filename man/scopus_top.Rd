@@ -16,7 +16,9 @@ Only a \code{view = "COMPLETE"} retrieval holds several names, since \code{STAND
 records carry the first author alone (see \code{\link[=scopus_records]{scopus_records()}}). A tally by
 author of a set retrieved under \code{STANDARD} therefore counts first
 authorships, and says so with a warning of class
-\code{scopus_warning_first_author_only}, once per session.}
+\code{scopus_warning_first_author_only}, once per session. A set from which the
+column tallied, \code{publication} or \code{authors}, has been dropped raises a
+\code{scopus_error_bad_input} error that names the columns it has.}
 
 \item{n}{The number of rows to return (the top \code{n}).}
 }
